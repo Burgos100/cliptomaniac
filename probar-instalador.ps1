@@ -20,8 +20,8 @@ function Desinstalar {
 # 1. Quien no tiene nada: el instalador lo descarga todo
 Exigir ((Instalar '/DESCARGAR') -eq 0) 'instala descargando lo necesario'
 foreach ($x in 'yt-dlp', 'ffmpeg', 'ffprobe', 'deno') {
-  $v = & "$dir\herramientas\$x.exe" $(if ($x -like 'ff*') { '-version' } else { '--version' }) | Select-Object -First 1
-  Exigir ($LASTEXITCODE -eq 0) "funciona $v"
+  $v = & "$dir\herramientas\$x.exe" $(if ($x -like 'ff*') { '-version' } else { '--version' })
+  Exigir ($LASTEXITCODE -eq 0) "funciona $x $(@($v)[0])"
 }
 $app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
 # Lee la ventana con la accesibilidad de Windows: el puerto de depuración de WebView2 no funciona como administrador
