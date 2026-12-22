@@ -10,7 +10,7 @@ use std::{
     ffi::c_void,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{atomic::{AtomicPtr, Ordering}, Mutex},
     time::SystemTime,
 };
 use tauri::{
@@ -52,9 +52,18 @@ fn mostrar(app: &AppHandle) {
 #[link(name = "user32")]
 extern "system" {
     fn ShowWindow(ventana: *mut c_void, como: i32) -> i32;
+    fn GetForegroundWindow() -> *mut c_void;
+    fn SetForegroundWindow(ventana: *mut c_void) -> i32;
 }
 const SW_HIDE: i32 = 0;
 const SW_SHOWNOACTIVATE: i32 = 4;
+
+/// Ventana en la que estaba la persona al abrirse la cápsula.
+static ANTERIOR: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+
+fn delante(v: &WebviewWindow) -> bool {
+    v.hwnd().is_ok_and(|h| h.0 == unsafe { GetForegroundWindow() })
+}
 
 /// Tauri siempre da el foco al mostrar una ventana, y un aviso no debe interrumpir a quien escribe.
 fn mostrar_nativo(v: &WebviewWindow, como: i32) {
@@ -65,6 +74,10 @@ fn mostrar_nativo(v: &WebviewWindow, como: i32) {
 
 fn ocultar_capsula(app: &AppHandle) {
     if let Some(v) = app.get_webview_window("capsula") {
+        if delante(&v) {
+            // Sin esto, Windows trae delante la ventana principal en vez de la que se estaba usando
+            unsafe { SetForegroundWindow(ANTERIOR.load(Ordering::Relaxed)) };
+        }
         let _ = v.hide();
         mostrar_nativo(&v, SW_HIDE); // Tauri no oculta lo que no ha mostrado él
     }
@@ -80,6 +93,9 @@ fn alternar_capsula(app: &AppHandle) {
 
 fn abrir_capsula(app: &AppHandle, enlace: Option<Enlace>) {
     let Some(v) = app.get_webview_window("capsula") else { return };
+    if !delante(&v) {
+        ANTERIOR.store(unsafe { GetForegroundWindow() }, Ordering::Relaxed);
+    }
     let aviso = enlace.as_ref().is_some_and(|e| e.copiado);
     if enlace.is_some() {
         *app.state::<Pendiente>().0.lock().unwrap() = enlace;
