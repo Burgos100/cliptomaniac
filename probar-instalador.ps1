@@ -14,6 +14,8 @@ Add-Type -Name Win -Namespace Api -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string clase, string titulo);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr v);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint que, uint x, uint y, uint dato, IntPtr extra);
 '@
 function Capsula { [Api.Win]::FindWindow([NullString]::Value, 'Descarga rápida') }
 function Visible { [Api.Win]::IsWindowVisible((Capsula)) }
@@ -66,9 +68,14 @@ Exigir (Esperar { (Leer (Capsula)) -match 'Has copiado un enlace de youtube.com'
 Exigir (Esperar { -not (Visible) } 12) 'el aviso se va solo'
 Set-Clipboard 'https://github.com/yt-dlp/yt-dlp'
 Exigir (-not (Esperar { Visible } 3)) 'no avisa de otros enlaces'
+# Con clics de verdad: los de accesibilidad no dan el foco a la ventana, y la barra depende de él
 function Pulsar($nombre) {
-  $boton = [Windows.Automation.AutomationElement]::FromHandle((Capsula)).FindAll('Descendants', $todo) | Where-Object { $_.Current.Name -eq $nombre } | Select-Object -First 1
-  $boton.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $boton = [Windows.Automation.AutomationElement]::FromHandle((Capsula)).FindAll('Descendants', $todo) | Where-Object { $_.Current.Name -eq $nombre -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
+  $zona = $boton.Current.BoundingRectangle
+  [void][Api.Win]::SetCursorPos($zona.X + $zona.Width / 2, $zona.Y + $zona.Height / 2)
+  Start-Sleep -Milliseconds 200
+  [Api.Win]::mouse_event(2, 0, 0, 0, 0)
+  [Api.Win]::mouse_event(4, 0, 0, 0, 0)
 }
 Set-Clipboard 'https://vimeo.com/76979871'
 Exigir (Esperar { (Visible) -and (Leer (Capsula)) -match 'Has copiado un enlace de vimeo.com' } 8) 'avisa de otro sitio'
