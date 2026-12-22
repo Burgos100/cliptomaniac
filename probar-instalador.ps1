@@ -55,7 +55,9 @@ $todo = [Windows.Automation.Condition]::TrueCondition
 function Partes { $app.Refresh(); if ($app.MainWindowHandle) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo) } }
 function Textos { Partes | ForEach-Object { $_.Current.Name } }
 function Invocar($patron) {
-  (Partes | Where-Object { $_.Current.Name -match $patron -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  $b = Partes | Where-Object { $_.Current.Name -match $patron -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
+  if (-not $b) { throw "No hay ningún botón $patron en: $((Textos) -join ' | ')" }
+  $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
   Start-Sleep 1
 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -77,12 +79,12 @@ Foto 'actualizaciones'
 Invocar '^Actualizar yt-dlp$'
 Exigir (Esperar { $t = Textos; ($t -match '^yt-dlp 20') -and -not ($t -match '^yt-dlp 2025\.06\.30|Instalando|Disponible la 20') } 120) "actualiza yt-dlp: $((Textos) -join ' | ')"
 Exigir ((& "$dir\herramientas\yt-dlp.exe" --version) -ne '2025.06.30') 'el yt-dlp nuevo funciona'
-Invocar '^General$'
-Invocar '^Oscuro$'
+Invocar '^General'
+Invocar '^Oscuro'
 Foto 'ajustes-oscuro'
-Invocar '^Claro$'
+Invocar '^Claro'
 Foto 'ajustes-claro'
-Invocar '^Volver a Descargas$'
+Invocar '^Volver a Descargas'
 $textos = Textos
 Exigir (-not ($textos -match 'No encuentro ffmpeg')) 'la app encuentra ffmpeg'
 
