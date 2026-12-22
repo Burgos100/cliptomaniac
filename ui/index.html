@@ -15,6 +15,7 @@
     <button id="cerrar" aria-label="Cerrar" title="Cerrar: sigue junto al reloj">&#xE8BB;</button>
   </header>
   <aside id="lateral">
+    <button class="nav" id="volver" data-i="volver" hidden><span>Volver a Descargas</span></button>
     <nav id="navPrincipal" aria-label="Secciones">
       <button class="nav" data-vista="descargas" data-i="bajar"><span>Descargas</span><span class="cuenta" id="cuentaCurso"></span></button>
       <button class="nav" data-vista="terminadas" data-i="hecho"><span>Terminadas</span><span class="cuenta" id="cuentaListas"></span></button>
@@ -31,13 +32,12 @@
     <button class="pildora azul" id="nueva" title="Las descargas en curso se pausan" hidden></button>
     <div class="tarjeta" id="tarjetaVersion">
       <b id="version">Abriendo yt-dlp…</b><br>
-      <button class="texto" id="actualizar">Buscar actualización</button><br>
-      <button class="texto" id="cambiarYt">Cambiar su carpeta</button><br>
+      <button class="texto" id="actualizar">Actualizar yt-dlp</button><br>
+      <button class="texto" id="cambiarYt">Cambiar la carpeta de yt-dlp</button><br>
       <button class="texto" id="extension">Extensión para el navegador</button>
       <label title="Al copiar el enlace de un vídeo, aparece la barra rápida unos segundos">Avisar al copiar <button class="interruptor" id="avisar" role="switch" aria-label="Avisar al copiar un enlace de vídeo"></button></label>
       <label>Tema <select id="tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
     </div>
-    <button class="nav" id="volver" data-i="volver" hidden><span>Volver a Descargas</span></button>
   </aside>
 
   <main id="contenido">
@@ -75,11 +75,11 @@
 
 <dialog id="hoja" aria-label="Nueva descarga"></dialog>
 <dialog id="dialogoRegistro" aria-labelledby="tituloRegistro">
-  <header><h2 id="tituloRegistro"></h2><button class="redondo" id="cerrarRegistro" aria-label="Cerrar" data-i="cerrar"></button></header>
+  <header><h2 id="tituloRegistro"></h2><button class="redondo" id="cerrarRegistro" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>
   <pre id="textoRegistro" tabindex="0"></pre>
 </dialog>
 <dialog id="dialogoExtension" aria-labelledby="tituloExtension">
-  <header><h2 id="tituloExtension">Extensión para el navegador</h2><button class="redondo" id="cerrarExtension" aria-label="Cerrar" data-i="cerrar"></button></header>
+  <header><h2 id="tituloExtension">Extensión para el navegador</h2><button class="redondo" id="cerrarExtension" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>
   <p>Envía a Cliptomaniac el vídeo que estés viendo. Sirve para Chrome, Edge, Brave y Vivaldi.</p>
   <ol>
     <li>En el navegador, escribe <b>chrome://extensions</b> en la barra de direcciones y pulsa Intro.</li>

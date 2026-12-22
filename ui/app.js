@@ -69,6 +69,7 @@ $("enlace").onpaste = e => { // varios enlaces copiados en líneas distintas
   const t = e.clipboardData.getData("text");
   if (/\n/.test(t.trim())) { e.preventDefault(); $("enlace").setRangeText(t.trim().replace(/\s+/g, " "), $("enlace").selectionStart, $("enlace").selectionEnd, "end"); }
 };
+$("enlace").oninput = () => avisar();
 $("tipoRapido").onclick = e => { if (e.target.dataset.tipo) { prefs.tipo = e.target.dataset.tipo; guardar(); } };
 $("calidadRapida").onchange = e => { if (prefs.tipo === "video") prefs.altura = +e.target.value; else prefs.audio = e.target.value; guardar(); };
 $("detalles").onclick = conAviso(async () => {
@@ -122,7 +123,7 @@ function pintarFila(f, t) {
 function crearObra(t) {
   const o = { portada: portada(t.miniatura), titulo: crear("h3", { textContent: t.titulo, title: t.titulo }) };
   o.raiz = crear("article", { className: "obra" },
-    crear("button", { className: "ver", "aria-label": "Abrir " + t.titulo, onclick: orden(t.id, "abrir") }, o.portada, crear("span", {}, icono("seguir", 44))),
+    crear("button", { className: "ver", "aria-label": "Abrir " + t.titulo, title: "Abrir", onclick: orden(t.id, "abrir") }, o.portada, crear("span", {}, icono("seguir", 44))),
     crear("div", { className: "mas" }, ...(t.error ? [redondo("repetir", "Reintentar lo que falta", orden(t.id, "continuar"))] : []), redondo("carpeta", "Ver en la carpeta", orden(t.id, "carpeta")), redondo("cerrar", "Quitar de la lista", orden(t.id, "quitar"))),
     o.titulo, crear("p", { title: t.error && C.explicar(t.error), textContent: [t.etiqueta, t.error ? `${t.archivos.length} de ${t.cuantos}, el resto falló` : t.archivos.length > 1 ? t.archivos.length + " archivos" : t.duracion ? C.tiempo(t.duracion) : ""].filter(Boolean).join(", ") }));
   return o;
@@ -326,8 +327,8 @@ $("actualizar").onclick = conAviso(async () => {
   const r = await pedir("actualizar");
   await cargarOpciones();
   $("actualizar").disabled = false;
-  $("actualizar").textContent = /up to date/i.test(r) ? "Ya tienes la última" : /^Updated/i.test(r) ? "Actualizado" : "Buscar actualización";
-  if ($("actualizar").textContent === "Buscar actualización") throw new Error("No se pudo actualizar: " + r);
+  $("actualizar").textContent = /up to date/i.test(r) ? "Ya tienes la última" : /^Updated/i.test(r) ? "Actualizado" : "Actualizar yt-dlp";
+  if ($("actualizar").textContent === "Actualizar yt-dlp") throw new Error("No se pudo actualizar: " + r);
 });
 addEventListener("contextmenu", e => { if (!e.target.closest("input, pre, .aviso, .error")) e.preventDefault(); });
 addEventListener("storage", () => { const secretas = Object.entries(prefs.elegidas).filter(([f]) => C.esSecreta(f)); prefs = C.leerPrefs(); Object.assign(prefs.elegidas, Object.fromEntries(secretas)); pintarBarra(); pintarFichas(); ponerAviso(); });

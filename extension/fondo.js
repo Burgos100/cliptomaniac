@@ -1,7 +1,10 @@
 const APP = "io.github.burgos100.cliptomaniac";
+const EXCLUIDOS = []; // empaquetar-extension.ps1 lo rellena para la tienda de Chrome
 
 async function enviar(url) {
   if (!/^https?:/.test(url || "")) return ayuda("pagina");
+  const sitio = new URL(url).hostname;
+  if (EXCLUIDOS.some(s => sitio === s || sitio.endsWith("." + s))) return ayuda("excluido");
   try {
     const r = await chrome.runtime.sendNativeMessage(APP, { url });
     if (!r?.ok) throw new Error("La app no se ha podido abrir");

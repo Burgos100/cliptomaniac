@@ -37,6 +37,8 @@ Sirve para Chrome, Edge, Brave y Vivaldi. Se instala desde la app, en **Extensi�
 1. Abre `chrome://extensions` y activa el modo de desarrollador.
 2. En la app, pulsa **Mostrar la carpeta** y arrastra la carpeta `extension` a esa página.
 
+Lee [qué datos usa](PRIVACIDAD.md).
+
 Pulsa su icono para enviar la página que estás viendo, o haz clic derecho en un enlace y elige **Descargar con Cliptomaniac**. Solo lee la dirección de la pestaña cuando la usas, y se la pasa directamente a la app.
 
 ## Enlaces copiados

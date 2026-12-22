@@ -66,6 +66,24 @@ Exigir (Esperar { (Leer (Capsula)) -match 'Has copiado un enlace de youtube.com'
 Exigir (Esperar { -not (Visible) } 12) 'el aviso se va solo'
 Set-Clipboard 'https://github.com/yt-dlp/yt-dlp'
 Exigir (-not (Esperar { Visible } 3)) 'no avisa de otros enlaces'
+function Pulsar($nombre) {
+  $boton = [Windows.Automation.AutomationElement]::FromHandle((Capsula)).FindAll('Descendants', $todo) | Where-Object { $_.Current.Name -eq $nombre } | Select-Object -First 1
+  $boton.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+Set-Clipboard 'https://vimeo.com/76979871'
+Exigir (Esperar { (Visible) -and (Leer (Capsula)) -match 'Has copiado un enlace de vimeo.com' } 8) 'avisa de otro sitio'
+Pulsar 'Elegir calidad'
+Exigir (Esperar { -not ((Leer (Capsula)) -match 'Has copiado') } 5) 'Elegir calidad lee el enlace'
+Start-Sleep 9
+Exigir (Visible) 'y la barra ya no se va sola'
+Pulsar 'Cerrar'
+Exigir (Esperar { -not (Visible) } 3) 'Cerrar la oculta'
+Set-Clipboard 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+Exigir (Esperar { (Visible) -and (Leer (Capsula)) -contains 'No avisar más' } 8) 'vuelve a avisar'
+Pulsar 'No avisar más'
+Exigir (Esperar { -not (Visible) } 3) 'No avisar más la oculta'
+Set-Clipboard 'https://vimeo.com/76979871'
+Exigir (-not (Esperar { Visible } 3)) 'y ya no avisa'
 Stop-Process $bloc.Id -ErrorAction SilentlyContinue
 
 # 3. La extensión, con la app abierta y con la app cerrada
@@ -83,6 +101,9 @@ foreach ($n in 0, 1) {
   $prueba.WaitForExit()
   Exigir ($prueba.ExitCode -eq 0) 'la extensión no da errores'
 }
+./empaquetar-extension.ps1
+node probar-extension.mjs $navegadores[0] "$pwd\target\tienda" 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+Exigir ($LASTEXITCODE -eq 0) 'el paquete de la tienda no envía YouTube'
 $app = Get-Process Cliptomaniac
 Exigir (-not $app.MainWindowTitle -or $app.MainWindowTitle -eq 'Descarga rápida') 'si la abre la extensión, la ventana principal no molesta'
 

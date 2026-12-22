@@ -77,6 +77,8 @@ async function actualizar() {
     C.cambiarPortada(m.portada, t.miniatura);
     m.titulo.textContent = t.titulo;
     m.estado.textContent = t.estado === "error" ? "No se pudo descargar" : C.detalleEstado(t);
+    m.raiz.classList.toggle("error", t.estado === "error");
+    m.arco.style.display = t.descargado ? "" : "none"; // con cero, el trazo redondo deja un punto
     m.arco.setAttribute("stroke-dasharray", `${t.total ? t.descargado / t.total * 100.5 : 0} 101`);
     return m.raiz;
   });
@@ -102,8 +104,8 @@ function ofrecer(url) {
   turno++;
   mensaje("Has copiado un enlace de " + new URL(url).hostname.replace(/^www\./, ""));
   $("panel").append(crear("div", { className: "pie" },
-    crear("button", { className: "texto", textContent: "No avisar más", onclick: () => { C.guardarPrefs({ ...C.leerPrefs(), avisar: false }); ocultar(); } }),
-    crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: "Elegir calidad", onclick: leer })));
+    crear("button", { className: "texto", textContent: "No avisar más", title: "Puedes volver a activarlo en la ventana principal", onclick: () => { C.guardarPrefs({ ...C.leerPrefs(), avisar: false }); ocultar(); } }),
+    crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: "Elegir calidad", onclick: () => { clearTimeout(despedida); leer(); } })));
   despedir();
 }
 async function recibir() {
