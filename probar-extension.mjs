@@ -32,6 +32,8 @@ try {
   for (let i = 0; i < 20 && !obrero; i++) { await dormir(500); obrero = (await paginas()).find(t => t.type === "service_worker" && t.url.includes(id)); }
   if (!obrero) throw new Error("La extensión no arranca");
   const { sessionId } = await pedir("Target.attachToTarget", { targetId: obrero.targetId, flatten: true });
+  const lista = () => pedir("Runtime.evaluate", { expression: "!!globalThis.chrome?.action && typeof enviar === 'function'" }, sessionId);
+  for (let i = 0; i < 40 && !(await lista()).result.value; i++) await dormir(250);
   const r = await pedir("Runtime.evaluate", { expression: `chrome.action.onClicked.dispatch({ url: ${JSON.stringify(enlace)} })` }, sessionId);
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
   await dormir(6000); // se deja abierto, para ver que la app sigue delante
