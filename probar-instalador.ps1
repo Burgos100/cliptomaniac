@@ -57,7 +57,9 @@ function Textos { Partes | ForEach-Object { $_.Current.Name } }
 function Invocar($patron) {
   $b = Partes | Where-Object { $_.Current.Name -match $patron -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
   if (-not $b) { throw "No hay ningún botón $patron en: $((Textos) -join ' | ')" }
-  $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  # Los botones que se quedan marcados son conmutadores para Windows
+  $p = $null
+  if ($b.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle() } else { $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
   Start-Sleep 1
 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
