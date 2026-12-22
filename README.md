@@ -19,13 +19,12 @@
 
 ## Instalar
 
-1. Descarga [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases/latest) y guárdalo en una carpeta. Pon ahí también `ffmpeg.exe` y `ffprobe.exe` ([compilaciones de yt-dlp](https://github.com/yt-dlp/FFmpeg-Builds/releases/latest)): hacen falta para crear MP3 y unir vídeo y audio.
-2. Descarga el instalador de la [última versión](https://github.com/Burgos100/cliptomaniac/releases/latest) y ábrelo.
-3. Cuando pregunte dónde tienes yt-dlp, elige esa carpeta. Después puedes cambiarla desde la app.
+1. Descarga el instalador de la [última versión](https://github.com/Burgos100/cliptomaniac/releases/latest) y ábrelo.
+2. Si ya tienes yt-dlp, elige su carpeta. Si no, marca la casilla y el instalador descarga lo necesario de sus páginas oficiales: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) para crear MP3 y unir vídeo y audio, y [Deno](https://github.com/denoland/deno) para YouTube.
+
+Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva. Si la hay, aparece un botón para instalarla.
 
 El instalador no está firmado, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
-
-Para YouTube, yt-dlp necesita [Deno](https://deno.com) o [Node.js](https://nodejs.org) instalado.
 
 Requisitos: Windows 10 (1809) u 11 de 64 bits, con WebView2 (Windows 11 ya lo trae).
 

@@ -291,6 +291,19 @@ const ponerTema = () => window.__TAURI__.app.setTheme(prefs.tema || null);
 $("tema").value = prefs.tema;
 $("tema").onchange = e => { prefs.tema = e.target.value; guardar(); ponerTema(); };
 ponerTema();
+async function buscarVersion() {
+  const v = await pedir("buscar_version");
+  if (!v) return;
+  $("nueva").hidden = false;
+  $("nueva").textContent = "Actualizar a la " + v;
+  $("nueva").onclick = conAviso(async () => {
+    $("nueva").disabled = true;
+    $("nueva").textContent = "Descargando…";
+    try { await pedir("instalar_version", { version: v }); } finally { $("nueva").disabled = false; $("nueva").textContent = "Actualizar a la " + v; }
+  });
+}
+buscarVersion();
+setInterval(buscarVersion, 24 * 3600 * 1000);
 $("cambiarYt").onclick = conAviso(async () => { if (await pedir("cambiar_yt")) await cargarOpciones(); });
 document.querySelectorAll("[data-vista]").forEach(b => b.onclick = () => ver(b.dataset.vista));
 document.querySelectorAll("[data-carpeta]").forEach(b => b.onclick = conAviso(() => pedir("abrir_carpeta", { ruta: C.carpetaDe(prefs, b.dataset.carpeta, base) })));
@@ -320,7 +333,7 @@ async function cargarOpciones() {
   for (const f of Object.keys(prefs.elegidas)) if (!duenna(f)) delete prefs.elegidas[f];
   $("version").textContent = "yt-dlp " + o.version;
   $("pistaAtajo").textContent = o.atajo ? "Desde cualquier sitio: Ctrl+Alt+D" : "";
-  if (!o.ffmpeg) avisar("No encuentro ffmpeg. Sin él no se pueden crear MP3 ni unir vídeo y audio: pon ffmpeg.exe en la misma carpeta que yt-dlp.exe.");
+  if (!o.ffmpeg) avisar("No encuentro ffmpeg. Sin él no se pueden crear MP3 ni unir vídeo y audio: pon ffmpeg.exe en la misma carpeta que yt-dlp.exe o vuelve a abrir el instalador para descargarlo.");
   pintarFichas();
   if (!$("opciones").hidden) pintarOpciones();
 }

@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod motor;
+mod version;
 
 use motor::{Centro, Encargo};
 use serde_json::{json, Value};
@@ -247,7 +248,7 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+            version::buscar_version, version::instalar_version, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
         ])
         .run(contexto)
         .expect("no se pudo abrir la ventana");

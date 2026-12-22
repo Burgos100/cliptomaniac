@@ -13,7 +13,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-const SIN_CONSOLA: u32 = 0x0800_0000;
+pub const SIN_CONSOLA: u32 = 0x0800_0000;
 // shortcut: 3 descargas a la vez fijas, hacerlo ajustable si alguien lo necesita
 const A_LA_VEZ: usize = 3;
 const TERMINADAS_MAX: usize = 200;
@@ -143,8 +143,10 @@ pub fn yt() -> Command {
     if carpeta.join("ffmpeg.exe").exists() {
         c.arg("--ffmpeg-location").arg(&carpeta);
     }
-    // YouTube necesita un motor de JavaScript; deno ya lo usa yt-dlp por su cuenta
-    if !hay_programa("deno.exe") && hay_programa("node.exe") {
+    // YouTube necesita un motor de JavaScript; si deno está en el PATH, yt-dlp ya lo usa por su cuenta
+    if carpeta.join("deno.exe").exists() {
+        c.arg("--js-runtimes").arg(format!("deno:{}", carpeta.join("deno.exe").display()));
+    } else if !hay_programa("deno.exe") && hay_programa("node.exe") {
         c.args(["--js-runtimes", "node"]);
     }
     c

@@ -1,6 +1,7 @@
 ﻿; Instalador de Cliptomaniac (Inno Setup 6.3 o posterior).
 ; Uso: ISCC /DVersion=1.0.0 /DExe=target\release\cliptomaniac.exe instalador.iss
-; Sin ventanas: instalador.exe /VERYSILENT /YTDLP="C:\carpeta de yt-dlp"
+; Sin ventanas: instalador.exe /VERYSILENT y /YTDLP="C:\carpeta de yt-dlp" o /DESCARGAR
+; La app se actualiza con /SILENT /ACTUALIZAR: espera a que se cierre y la vuelve a abrir
 #define Id "local.centro-de-descargas"
 
 [Setup]
@@ -9,7 +10,6 @@ AppName=Cliptomaniac
 AppVersion={#Version}
 AppPublisher=Burgos100
 AppPublisherURL=https://github.com/Burgos100/cliptomaniac
-AppMutex={#Id}-sim
 DefaultDirName={autopf}\Cliptomaniac
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
@@ -38,15 +38,24 @@ Name: "{autodesktop}\Cliptomaniac"; Filename: "{app}\Cliptomaniac.exe"; Tasks: e
 
 [Run]
 Filename: "{app}\Cliptomaniac.exe"; Description: "{cm:LaunchProgram,Cliptomaniac}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Cliptomaniac.exe"; Flags: nowait; Check: Actualizando
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\herramientas"
 
 [Code]
 const
-  WEB_YTDLP = 'https://github.com/yt-dlp/yt-dlp/releases/latest';
+  URL_YTDLP = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe';
+  URL_FFMPEG = 'https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl-shared.zip';
+  URL_DENO = 'https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip';
   WEB_WEBVIEW = 'https://developer.microsoft.com/microsoft-edge/webview2/';
   CLAVE_WEBVIEW = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
 
 var
   PaginaYt: TInputDirWizardPage;
+  PaginaBajar: TDownloadWizardPage;
+  Descargar: TNewCheckBox;
+  BajarFfmpeg, BajarDeno: Boolean;
 
 procedure Abrir(Web: String);
 var
@@ -55,9 +64,33 @@ begin
   ShellExec('open', Web, '', '', SW_SHOWNORMAL, ewNoWait, Codigo);
 end;
 
-procedure AbrirYt(Sender: TObject);
+function Actualizando: Boolean;
 begin
-  Abrir(WEB_YTDLP);
+  Result := Pos('/ACTUALIZAR', Uppercase(GetCmdTail)) > 0;
+end;
+
+{ Windows no deja reemplazar ni borrar un programa abierto }
+function AppCerrada: Boolean;
+var
+  I: Integer;
+begin
+  if Actualizando then
+    for I := 1 to 60 do
+      if CheckForMutexes('{#Id}-sim') then
+        Sleep(500);
+  Result := not CheckForMutexes('{#Id}-sim');
+  while not Result do
+  begin
+    if SuppressibleMsgBox('Cliptomaniac está abierta. Ciérrala del todo: clic derecho en su icono junto al reloj y Salir.',
+      mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
+      Exit;
+    Result := not CheckForMutexes('{#Id}-sim');
+  end;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := AppCerrada;
 end;
 
 { Windows 11 lo trae; en algunos Windows 10 falta }
@@ -71,8 +104,8 @@ end;
 
 function InitializeSetup: Boolean;
 begin
-  Result := True;
-  if not HayWebView then
+  Result := AppCerrada;
+  if Result and not HayWebView then
     if SuppressibleMsgBox('A este Windows le falta WebView2, de Microsoft, y sin él la app no se abre.' + #13#10#13#10 +
       '¿Abrir su página de descarga?', mbConfirmation, MB_YESNO, IDNO) = IDYES then
       Abrir(WEB_WEBVIEW);
@@ -102,36 +135,119 @@ begin
   Result := (Carpeta <> '') and FileExists(AddBackslash(Carpeta) + 'yt-dlp.exe');
 end;
 
-procedure InitializeWizard;
-var
-  Enlace: TNewStaticText;
+{ En la carpeta elegida o en el PATH }
+function Hay(Programa, Carpeta: String): Boolean;
 begin
-  PaginaYt := CreateInputDirPage(wpSelectDir, '¿Dónde tienes yt-dlp?', 'Cliptomaniac usa tu propio yt-dlp para descargar.',
-    'Elige la carpeta donde está yt-dlp.exe y pulsa Siguiente. Si guardas ffmpeg.exe en esa misma carpeta, también lo usará.', False, '');
+  Result := FileSearch(Programa, Carpeta + ';' + GetEnv('PATH')) <> '';
+end;
+
+function CarpetaYt: String;
+begin
+  if Descargar.Checked then
+    Result := ExpandConstant('{app}\herramientas')
+  else
+    Result := RemoveBackslashUnlessRoot(PaginaYt.Values[0]);
+end;
+
+procedure AlMarcar(Sender: TObject);
+begin
+  PaginaYt.Edits[0].Enabled := not Descargar.Checked;
+  PaginaYt.Buttons[0].Enabled := not Descargar.Checked;
+end;
+
+procedure InitializeWizard;
+begin
+  PaginaYt := CreateInputDirPage(wpSelectDir, '¿Dónde tienes yt-dlp?', 'Cliptomaniac usa yt-dlp para descargar.',
+    'Elige la carpeta donde está yt-dlp.exe y pulsa Siguiente. Si no lo tienes, marca la casilla.', False, '');
   PaginaYt.Add('');
   PaginaYt.Values[0] := CarpetaInicial;
 
-  Enlace := TNewStaticText.Create(PaginaYt);
-  Enlace.Parent := PaginaYt.Surface;
-  Enlace.Top := PaginaYt.Edits[0].Top + PaginaYt.Edits[0].Height + ScaleY(16);
-  Enlace.Caption := 'Todavía no lo tengo: abrir la página de yt-dlp';
-  Enlace.Font.Color := $C76000;
-  Enlace.Font.Style := [fsUnderline];
-  Enlace.Cursor := crHand;
-  Enlace.OnClick := @AbrirYt;
+  Descargar := TNewCheckBox.Create(PaginaYt);
+  Descargar.Parent := PaginaYt.Surface;
+  Descargar.Top := PaginaYt.Edits[0].Top + PaginaYt.Edits[0].Height + ScaleY(16);
+  Descargar.Width := PaginaYt.SurfaceWidth;
+  Descargar.Height := ScaleY(20);
+  Descargar.Caption := 'No lo tengo: descargar todo lo necesario (yt-dlp, ffmpeg y Deno, unos 160 MB)';
+  Descargar.OnClick := @AlMarcar;
+  Descargar.Checked := (Pos('/DESCARGAR', Uppercase(GetCmdTail)) > 0) or (not WizardSilent and not EstaEn(PaginaYt.Values[0]));
+
+  PaginaBajar := CreateDownloadPage('Descargando lo necesario', 'Viene de las páginas oficiales de cada programa en GitHub.', nil);
+end;
+
+function RevisarCarpeta: Boolean;
+var
+  Faltan: String;
+begin
+  Result := True;
+  BajarFfmpeg := Descargar.Checked;
+  BajarDeno := Descargar.Checked;
+  if Descargar.Checked then
+    Exit;
+  if not EstaEn(PaginaYt.Values[0]) then
+  begin
+    Result := SuppressibleMsgBox('En esa carpeta no está yt-dlp.exe. Puedes marcar la casilla para descargarlo.' + #13#10#13#10 +
+      '¿Instalar igualmente? La app te lo volverá a preguntar al abrirla.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
+    Exit;
+  end;
+  if not Hay('ffmpeg.exe', PaginaYt.Values[0]) then
+    Faltan := #13#10 + 'ffmpeg (92 MB), para crear MP3 y unir vídeo y audio';
+  if not Hay('deno.exe', PaginaYt.Values[0]) and not Hay('node.exe', '') then
+    Faltan := Faltan + #13#10 + 'Deno (44 MB), para descargar de YouTube';
+  if (Faltan <> '') and (SuppressibleMsgBox('Tienes yt-dlp, pero falta:' + #13#10 + Faltan + #13#10#13#10 +
+    '¿Descargarlo en esa misma carpeta?', mbConfirmation, MB_YESNO, IDNO) = IDYES) then
+  begin
+    BajarFfmpeg := Pos('ffmpeg', Faltan) > 0;
+    BajarDeno := Pos('Deno', Faltan) > 0;
+  end;
+end;
+
+function Bajar: Boolean;
+begin
+  Result := True;
+  if not (Descargar.Checked or BajarFfmpeg or BajarDeno) then
+    Exit;
+  PaginaBajar.Clear;
+  if Descargar.Checked then
+    PaginaBajar.Add(URL_YTDLP, 'yt-dlp.exe', '');
+  if BajarFfmpeg then
+    PaginaBajar.Add(URL_FFMPEG, 'ffmpeg.zip', '');
+  if BajarDeno then
+    PaginaBajar.Add(URL_DENO, 'deno.zip', '');
+  PaginaBajar.Show;
+  try
+    try
+      PaginaBajar.Download;
+    except
+      Result := False;
+      if not PaginaBajar.AbortedByUser then
+        SuppressibleMsgBox('No se pudo descargar: ' + GetExceptionMessage + #13#10#13#10 + 'Pulsa Instalar para reintentarlo.', mbError, MB_OK, IDOK);
+    end;
+  finally
+    PaginaBajar.Hide;
+  end;
 end;
 
 function NextButtonClick(Pagina: Integer): Boolean;
 begin
   Result := True;
-  if (Pagina = PaginaYt.ID) and not EstaEn(PaginaYt.Values[0]) then
-    Result := SuppressibleMsgBox('En esa carpeta no está yt-dlp.exe.' + #13#10#13#10 +
-      '¿Instalar igualmente? La app te lo volverá a preguntar al abrirla.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
+  if Pagina = PaginaYt.ID then
+    Result := RevisarCarpeta
+  else if Pagina = wpReady then
+    Result := Bajar;
+end;
+
+{ tar viene con Windows y abre archivos zip }
+procedure Extraer(Zip, Opciones, Carpeta: String);
+var
+  Codigo: Integer;
+begin
+  if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf "' + ExpandConstant('{tmp}\') + Zip + '" -C "' + Carpeta + '" ' + Opciones, '', SW_HIDE, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
+    SuppressibleMsgBox('No se pudo guardar el contenido de ' + Zip + ' en ' + Carpeta, mbError, MB_OK, IDOK);
 end;
 
 function UpdateReadyMemo(Space, NewLine, Usuario, Destino, Tipo, Componentes, Grupo, Tareas: String): String;
 begin
-  Result := Destino + NewLine + NewLine + 'Carpeta de yt-dlp:' + NewLine + Space + PaginaYt.Values[0];
+  Result := Destino + NewLine + NewLine + 'Carpeta de yt-dlp:' + NewLine + Space + CarpetaYt;
   if Tareas <> '' then
     Result := Result + NewLine + NewLine + Tareas;
 end;
@@ -140,10 +256,21 @@ procedure CurStepChanged(Paso: TSetupStep);
 var
   Lineas: TArrayOfString;
 begin
-  if (Paso = ssPostInstall) and EstaEn(PaginaYt.Values[0]) then
+  if Paso <> ssPostInstall then
+    Exit;
+  if Descargar.Checked then
+  begin
+    ForceDirectories(CarpetaYt);
+    CopyFile(ExpandConstant('{tmp}\yt-dlp.exe'), CarpetaYt + '\yt-dlp.exe', False);
+  end;
+  if BajarFfmpeg then
+    Extraer('ffmpeg.zip', '--strip-components=2 "*/bin/*"', CarpetaYt);
+  if BajarDeno then
+    Extraer('deno.zip', '', CarpetaYt);
+  if EstaEn(CarpetaYt) then
   begin
     SetArrayLength(Lineas, 1);
-    Lineas[0] := RemoveBackslashUnlessRoot(PaginaYt.Values[0]);
+    Lineas[0] := CarpetaYt;
     if not (ForceDirectories(ExtractFilePath(ArchivoAjuste)) and SaveStringsToUTF8File(ArchivoAjuste, Lineas, False)) then
       Log('No se pudo guardar la carpeta de yt-dlp; la app la preguntará');
   end;
