@@ -10,7 +10,9 @@ use serde_json::{json, Value};
 use std::{
     ffi::c_void,
     fs,
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
+    process::Command,
     sync::{atomic::{AtomicPtr, Ordering}, Mutex},
     time::SystemTime,
 };
@@ -156,8 +158,11 @@ fn cambiar_yt(ventana: WebviewWindow, ajuste: State<Ajuste>, ayuda: State<Ayuda>
 
 #[tauri::command(async)]
 fn actualizar() -> String {
-    let s = salida(&["--update"]);
-    s.lines().last().unwrap_or("No se pudo buscar la actualización").to_string()
+    // Sin los argumentos de siempre: un yt-dlp antiguo no conoce --js-runtimes y no llegaría a actualizarse
+    let Ok(s) = Command::new(motor::ruta_yt()).args(["--encoding", "utf-8", "--update"]).creation_flags(motor::SIN_CONSOLA).output() else { return "No se pudo abrir yt-dlp.exe".into() };
+    // Si falla, el motivo va por la salida de errores
+    let texto = String::from_utf8_lossy(if s.status.success() { &s.stdout } else { &s.stderr }).into_owned();
+    texto.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("yt-dlp no ha dicho por qué").to_string()
 }
 
 #[tauri::command(async)]

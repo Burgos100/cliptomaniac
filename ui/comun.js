@@ -144,6 +144,7 @@ export const rapida = prefs => ({ ...prefs, subs: prefs.subs && { idiomas: ["es"
 export const carpetaDe = (prefs, tipo, base) => prefs.carpetas[tipo] || base[tipo];
 
 const ERRORES = [
+  [/no such option/, "Tu yt-dlp es demasiado antiguo. Pulsa Actualizaciones y actualízalo"],
   [/HTTP Error 403/, "El sitio ha rechazado la descarga. Prueba otra vez en un rato o busca una actualización de yt-dlp"],
   [/HTTP Error 429/, "El sitio pide una pausa por demasiadas descargas. Prueba más tarde"],
   [/confirm you.re not a bot|Sign in|log ?in|cookies/i, "El sitio pide iniciar sesión. Elige tu navegador en Ajustes, Cuentas, «Usar la sesión de tu navegador»"],

@@ -512,7 +512,7 @@ fn correr(app: &AppHandle, id: u64, vuelta: u64) -> std::io::Result<()> {
             if let Some((_, ruta)) = linea.strip_prefix("[info] Writing video ").and_then(|l| l.split_once(" to: ")) {
                 t.sueltos.push(ruta.into());
             }
-            if let Some(e) = linea.strip_prefix("ERROR: ") {
+            if let Some(e) = error_en(&linea) {
                 t.error = e.into();
             }
             if t.registro.len() >= 5000 {
@@ -630,6 +630,11 @@ pub fn resumir_info(v: &Value) -> Value {
     })
 }
 
+/// El mensaje de error de una línea: de una descarga, o de una opción que ese yt-dlp no conoce.
+fn error_en(linea: &str) -> Option<&str> {
+    linea.strip_prefix("ERROR: ").or_else(|| linea.split_once(".exe: error: ").map(|(_, e)| e))
+}
+
 pub fn analizar(url: &str, args: &[String]) -> Result<Value, String> {
     let s = yt().args(["--no-warnings", "--no-playlist", "--flat-playlist", "-J"]).args(args).args(["--", url]).output()
         .map_err(|e| format!("No se pudo ejecutar yt-dlp: {e}"))?;
@@ -637,7 +642,7 @@ pub fn analizar(url: &str, args: &[String]) -> Result<Value, String> {
         Ok(v) if v.is_object() => Ok(resumir_info(&v)),
         _ => {
             let e = String::from_utf8_lossy(&s.stderr).into_owned();
-            Err(e.lines().rev().find_map(|l| l.strip_prefix("ERROR: ")).unwrap_or("yt-dlp no reconoce ese enlace").into())
+            Err(e.lines().rev().find_map(error_en).unwrap_or("yt-dlp no reconoce ese enlace").into())
         }
     }
 }
@@ -646,6 +651,13 @@ pub fn analizar(url: &str, args: &[String]) -> Result<Value, String> {
 mod pruebas {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reconoce_los_errores() {
+        assert_eq!(error_en("ERROR: Private video"), Some("Private video"));
+        assert_eq!(error_en("yt-dlp.exe: error: no such option: --js-runtimes"), Some("no such option: --js-runtimes"));
+        assert_eq!(error_en("[download] 5%"), None);
+    }
 
     #[test]
     fn la_barra_suma_las_dos_pistas() {
