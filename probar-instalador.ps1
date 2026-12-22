@@ -114,7 +114,8 @@ foreach ($n in 0, 1) {
 node probar-extension.mjs $navegadores[0] "$pwd\target\tienda" 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
 Exigir ($LASTEXITCODE -eq 0) 'el paquete de la tienda no envía YouTube'
 $app = Get-Process Cliptomaniac
-Exigir (-not $app.MainWindowTitle -or $app.MainWindowTitle -eq 'Descarga rápida') 'si la abre la extensión, la ventana principal no molesta'
+$principal = [Api.Win]::FindWindow('Tauri Window', 'Cliptomaniac')
+Exigir ($principal -ne [IntPtr]::Zero -and -not [Api.Win]::IsWindowVisible($principal)) "si la abre la extensión, la ventana principal no molesta. Procesos: $(@($app).Count), título: $($app.MainWindowTitle)"
 
 # 4. Con la app abierta, solo /ACTUALIZAR espera a que se cierre, y luego la vuelve a abrir
 Exigir ((Instalar) -ne 0) 'no instala encima de la app abierta'
