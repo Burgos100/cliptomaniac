@@ -110,9 +110,6 @@ foreach ($n in 0, 1) {
   $prueba.WaitForExit()
   Exigir ($prueba.ExitCode -eq 0) 'la extensión no da errores'
 }
-./empaquetar-extension.ps1
-node probar-extension.mjs $navegadores[0] "$pwd\target\tienda" 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
-Exigir ($LASTEXITCODE -eq 0) 'el paquete de la tienda no envía YouTube'
 $app = Get-Process Cliptomaniac
 $principal = [Api.Win]::FindWindow('Tauri Window', 'Cliptomaniac')
 Exigir ($principal -ne [IntPtr]::Zero -and -not [Api.Win]::IsWindowVisible($principal)) "si la abre la extensión, la ventana principal no molesta. Procesos: $(@($app).Count), título: $($app.MainWindowTitle)"

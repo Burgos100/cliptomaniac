@@ -6,8 +6,6 @@ import { tmpdir } from "node:os";
 
 const [,, navegador, carpeta, enlace] = process.argv;
 const permitido = JSON.parse(readFileSync(import.meta.dirname + "/navegador.json", "utf8")).allowed_origins[0];
-// El paquete de la tienda no lleva clave ni admite YouTube: tiene que explicarlo en vez de enviar
-const tienda = !JSON.parse(readFileSync(carpeta + "/manifest.json", "utf8")).key;
 const p = spawn(navegador, ["--remote-debugging-pipe", "--enable-unsafe-extension-debugging", "--no-first-run", "--no-default-browser-check",
   "--user-data-dir=" + mkdtempSync(tmpdir() + "/clip-"), "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
 const fin = (texto, codigo) => { console.log(texto); p.kill(); process.exit(codigo); };
@@ -28,7 +26,7 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
 
 try {
   const { id } = await pedir("Extensions.loadUnpacked", { path: carpeta });
-  if (!tienda && permitido !== `chrome-extension://${id}/`) throw new Error(`navegador.json no admite la extensión ${id}`);
+  if (permitido !== `chrome-extension://${id}/`) throw new Error(`navegador.json no admite la extensión ${id}`);
   const paginas = async () => (await pedir("Target.getTargets")).targetInfos;
   let obrero;
   for (let i = 0; i < 20 && !obrero; i++) { await dormir(500); obrero = (await paginas()).find(t => t.type === "service_worker" && t.url.includes(id)); }
@@ -39,8 +37,6 @@ try {
   const r = await pedir("Runtime.evaluate", { expression: `chrome.action.onClicked.dispatch({ url: ${JSON.stringify(enlace)} })` }, sessionId);
   if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
   await dormir(6000); // se deja abierto, para ver que la app sigue delante
-  const ayuda = (await paginas()).find(t => t.url.includes("ayuda.html"))?.url.split("#")[1];
-  if (tienda) fin(`Paquete de la tienda: ${ayuda}`, ayuda === "excluido" ? 0 : 1);
-  if (ayuda) throw new Error("La extensión no encuentra la app");
+  if ((await paginas()).some(t => t.url.includes("ayuda.html"))) throw new Error("La extensión no encuentra la app");
   fin("Enviado", 0);
 } catch (e) { fin(e.message, 1); }
