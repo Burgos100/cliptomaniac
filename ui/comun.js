@@ -1,24 +1,30 @@
 // Lo que comparten la ventana principal, la cápsula y la prueba.
 export const pedir = (orden, datos) => window.__TAURI__.core.invoke(orden, datos);
 
+// Dibujo propio: [trazo, vidrio, relleno]. El vidrio es la pieza translúcida de detrás; las hojas llevan la esquina cortada del logotipo.
+const HOJA = "M3 4h13l5 5v11H3z", DISCO = "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z";
 const ICONOS = {
-  bajar: "M12 4v11M7 11l5 5 5-5M5 20h14", hecho: "M5 12.5l4.5 4.5L19 7.5", ajustes: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
-  buscar: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l4.5 4.5", pausa: "M9 6v12M15 6v12", seguir: "M8 5.5l10.5 6.5L8 18.5z", cerrar: "M7 7l10 10M17 7L7 17",
-  menos: "M6 12h12", mas: "M12 6v12M6 12h12", repetir: "M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4", volver: "M15 5l-7 7 7 7", abajo: "M6 9l6 6 6-6",
-  carpeta: "M3.5 7.500a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z", video: "M4 6.500h16v11H4zM10.500 9.500l4 2.500-4 2.500z",
-  musica: "M9 17.500V6l10-2v11.500M9 17.500a2.500 2 0 1 1-5 0a2.500 2 0 0 1 5 0M19 15.500a2.500 2 0 1 1-5 0a2.500 2 0 0 1 5 0",
-  texto: "M4 5.500h16v13H4zM7 11h4M13 11h4M7 14.500h7", lista: "M5 7h14M5 12h14M5 17h8", registro: "M6 4h12v16H6zM9 9h6M9 12.500h6M9 16h3",
-  red: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M4 12h16M12 4c-5 5-5 11 0 16M12 4c5 5 5 11 0 16", llave: "M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8M11 12.500l8-8M16 7.500l2.500 2.500",
-  tijera: "M6 5l12 11M18 5L6 16M6 15.500a2.200 2.200 0 1 0 0 4.400a2.200 2.200 0 0 0 0-4.400M18 15.500a2.200 2.200 0 1 0 0 4.400a2.200 2.200 0 0 0 0-4.400",
-  velocidad: "M4.500 17a8.500 8.500 0 1 1 15 0M12 14l4-5", escudo: "M12 4l7 2.500v5c0 4.500-3 7.500-7 8.500c-4-1-7-4-7-8.500v-5z",
-  foto: "M4 5.500h16v13H4zM4 16l5-5 4 4 2.500-2.500L20 16", enlace: "M10 14l4-4M8.500 11.500l-2 2a3.500 3.500 0 0 0 5 5l2-2M15.500 12.500l2-2a3.500 3.500 0 0 0-5-5l-2 2",
+  bajar: ["M12 2v11M6.5 8.500l5.500 5.500 5.500-5.500", "M2.500 13h4.500l2.500 4h5l2.500-4h4.500v8h-19z"], hecho: ["M4 12.500l5.500 5.500L20 6.500"], terminadas: ["M7.500 12.500l3.500 3.500 6-6.500", HOJA],
+  ajustes: ["", "M2.500 6h19v2.500h-19zM2.500 15.500h19V18h-19z", "M13.500 3.500h4.500v7.500h-4.500zM6 13h4.500v7.500H6z"], tuerca: ["M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7z", "M12 1.500l9 5.250v10.500l-9 5.250-9-5.250V6.750z"],
+  novedad: ["M12 17.500V8M7.500 12L12 7.500l4.500 4.500", DISCO], buscar: ["M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13zM15.500 15.500L21 21", "M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 0 0 0-13z"],
+  pausa: ["", "", "M6 5h4v14H6zM14 5h4v14h-4z"], seguir: ["", "", "M7 4l13 8-13 8z"], cerrar: ["M6 6l12 12M18 6L6 18"], repetir: ["M20 12a8 8 0 1 1-2.500-5.800M20.500 2.500V8H15"], volver: ["M15 5l-7 7 7 7"], fuera: ["M9 6h9v9M18 6L6 18"],
+  carpeta: ["", "M3 4h7l2.500 3H21v4H3z", "M3 11h18v9H3z"], video: ["", HOJA, "M9 8l7.500 4.500L9 17z"], musica: ["M9 18V6l10-2.500V15.500", "M9 6l10-2.500v5L9 11z", "M6.500 15.500a2.800 2.500 0 1 0 0 5a2.800 2.500 0 0 0 0-5zM16.500 13a2.800 2.500 0 1 0 0 5a2.800 2.500 0 0 0 0-5z"],
+  texto: ["M6 12.500h3M11 12.500h7M6 16.500h7M15 16.500h3", HOJA], lista: ["M10 6h11M10 12h11M10 18h11", "M3 4h4v4H3zM3 10h4v4H3zM3 16h4v4H3z"], registro: ["M8 10h5M8 14h8M8 18h8", "M4.500 2H14l5.500 5.500V22h-15z"],
+  red: ["M3 12h18M12 3c-5 5.500-5 12.500 0 18M12 3c5 5.500 5 12.500 0 18", DISCO], llave: ["M8 11.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 0 0 0-9zM11.500 12.500L20 4M15.500 8.500l3.500 3.500", "M8 11.500a4.500 4.500 0 1 0 0 9a4.500 4.500 0 0 0 0-9z"],
+  tijera: ["M5.500 3l10 12.500M18.500 3l-10 12.500M6 14.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM18 14.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6z", "M6 14.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM18 14.500a3 3 0 1 0 0 6a3 3 0 0 0 0-6z"],
+  velocidad: ["M12 17l5-7M7 21h10", "M3 18a9.500 9.500 0 1 1 18 0z"], escudo: ["M8 12h8", "M12 2l8.500 3v6.500c0 5-3.500 8.500-8.500 10.500c-5-2-8.500-5.500-8.500-10.500V5z"], foto: ["", HOJA, "M3 20l6.500-8 4 4.500 2.500-2.500 5 6zM7 7.500h3v3H7z"],
+  enlace: ["M10 7H7.500a5 5 0 0 0 0 10H10M14 7h2.500a5 5 0 0 1 0 10H14M8 12h8", "M7.500 7h9a5 5 0 0 1 0 10h-9a5 5 0 0 1 0-10z"], extension: ["M12 10v7M8.500 13.500L12 17l3.500-3.500", "M3 7.500h18V21H3z", "M3 3h18v4.500H3z"],
+  portapapeles: ["M8.500 11h7M8.500 15.500h4.500", "M4.500 4h15v18h-15z", "M8.500 2h7v5h-7z"], teclado: ["M8 15.500h8", "M2 5h20v14H2z", "M5.500 8.500H8V11H5.500zM10.750 8.500h2.500V11h-2.500zM16 8.500h2.500V11H16z"], info: ["M12 11v6", DISCO, "M10.900 6.500h2.200v2.200h-2.200z"],
 };
 export function icono(nombre, lado = 20) {
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), [trazo, vidrio, relleno] = ICONOS[nombre];
   for (const [k, v] of Object.entries({ class: "i", width: lado, height: lado, viewBox: "0 0 24 24", "aria-hidden": "true" })) s.setAttribute(k, v);
-  const p = document.createElementNS(s.namespaceURI, "path");
-  p.setAttribute("d", ICONOS[nombre]);
-  s.append(p);
+  for (const [clase, d] of [["vidrio", vidrio], ["relleno", relleno], ["trazo", trazo]]) if (d) {
+    const p = document.createElementNS(s.namespaceURI, "path");
+    p.setAttribute("class", clase);
+    p.setAttribute("d", d);
+    s.append(p);
+  }
   return s;
 }
 /** Rellena los <… data-i="nombre"> escritos en el HTML. */
@@ -104,7 +110,7 @@ export function argumentos(d, elegidas, nombre) {
   // Con la calidad y el tramo en el nombre, yt-dlp no confunde una descarga con otra del mismo vídeo
   const trozo = d.tramo ? ` ${d.tramo.map(tiempo).join("-").replaceAll(":", ".")}` : "";
   args.push("-o", `%(title)s [%(id)s]${d.tipo === "video" ? "%(height& {}p|)s" : ""}${trozo}.%(ext)s`);
-  // Lo marcado en la lista va al final, para que mande sobre lo puesto en Opciones
+  // Lo marcado en la lista va al final, para que mande sobre lo puesto en Ajustes
   return [...args, ...deOpciones(elegidas, nombre), ...(d.elegidos ? ["--playlist-items", rangos(d.elegidos)] : [])];
 }
 export const describir = d => d.tipo === "audio" ? "Audio " + (d.audio === "best" ? "original" : d.audio.toUpperCase())
@@ -140,7 +146,7 @@ export const carpetaDe = (prefs, tipo, base) => prefs.carpetas[tipo] || base[tip
 const ERRORES = [
   [/HTTP Error 403/, "El sitio ha rechazado la descarga. Prueba otra vez en un rato o busca una actualización de yt-dlp"],
   [/HTTP Error 429/, "El sitio pide una pausa por demasiadas descargas. Prueba más tarde"],
-  [/confirm you.re not a bot|Sign in|log ?in|cookies/i, "El sitio pide iniciar sesión. Elige tu navegador en Opciones, Cuentas, «Usar la sesión de tu navegador»"],
+  [/confirm you.re not a bot|Sign in|log ?in|cookies/i, "El sitio pide iniciar sesión. Elige tu navegador en Ajustes, Cuentas, «Usar la sesión de tu navegador»"],
   [/private/i, "El vídeo es privado"],
   [/not available in your country|geo.?restrict/i, "El vídeo no está disponible en tu país"],
   [/unavailable|not available|removed|does not exist|HTTP Error 404/i, "El vídeo ya no está disponible"],

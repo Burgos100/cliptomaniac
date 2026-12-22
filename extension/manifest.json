@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cliptomaniac",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "Envía el vídeo que estás viendo a la app Cliptomaniac para Windows.",
   "minimum_chrome_version": "99",
   "permissions": [

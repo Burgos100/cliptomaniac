@@ -125,7 +125,7 @@ function ofrecer(url) {
   turno++;
   mensaje("Has copiado un enlace de " + new URL(url).hostname.replace(/^www\./, ""));
   $("panel").append(crear("div", { className: "pie" },
-    crear("button", { className: "texto", textContent: "No avisar más", title: "Puedes volver a activarlo en la ventana principal", onclick: () => { C.guardarPrefs({ ...C.leerPrefs(), avisar: false }); ocultar(); } }),
+    crear("button", { className: "texto", textContent: "No avisar más", title: "Puedes volver a activarlo en Ajustes", onclick: () => { C.guardarPrefs({ ...C.leerPrefs(), avisar: false }); ocultar(); } }),
     crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: "Elegir calidad", onclick: () => { clearTimeout(despedida); leer(); } })));
   despedir();
 }

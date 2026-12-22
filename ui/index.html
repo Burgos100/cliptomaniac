@@ -18,42 +18,36 @@
     <button class="nav" id="volver" data-i="volver" hidden><span>Volver a Descargas</span></button>
     <nav id="navPrincipal" aria-label="Secciones">
       <button class="nav" data-vista="descargas" data-i="bajar"><span>Descargas</span><span class="cuenta" id="cuentaCurso"></span></button>
-      <button class="nav" data-vista="terminadas" data-i="hecho"><span>Terminadas</span><span class="cuenta" id="cuentaListas"></span></button>
-      <button class="nav" data-vista="opciones" data-i="ajustes"><span>Opciones</span><span class="cuenta" id="cuentaOpciones"></span></button>
+      <button class="nav" data-vista="terminadas" data-i="terminadas"><span>Terminadas</span><span class="cuenta" id="cuentaListas"></span></button>
       <h2>Carpetas</h2>
-      <button class="nav" data-carpeta="video" data-i="video"><span>Vídeos</span></button>
-      <button class="nav" data-carpeta="audio" data-i="musica"><span>Música</span></button>
+      <button class="nav" data-carpeta="video" title="Abrir en el Explorador" data-i="video"><span>Vídeos</span></button>
+      <button class="nav" data-carpeta="audio" title="Abrir en el Explorador" data-i="musica"><span>Música</span></button>
     </nav>
     <nav id="navOpciones" aria-label="Categorías de opciones" hidden style="display: contents">
-      <label class="buscar" data-i="buscar" data-lado="18"><input id="buscar" type="search" placeholder="Buscar una opción" aria-label="Buscar una opción" spellcheck="false"></label>
+      <label class="buscar" data-i="buscar" data-lado="18"><input id="buscar" type="search" placeholder="Buscar un ajuste" aria-label="Buscar un ajuste" spellcheck="false"></label>
       <div id="categorias"></div>
     </nav>
     <div class="hueco" data-tauri-drag-region></div>
-    <button class="pildora azul" id="nueva" title="Las descargas en curso se pausan" hidden></button>
-    <div class="tarjeta" id="tarjetaVersion">
-      <b id="version">Abriendo yt-dlp…</b><br>
-      <button class="texto" id="actualizar">Actualizar yt-dlp</button><br>
-      <button class="texto" id="cambiarYt">Cambiar la carpeta de yt-dlp</button><br>
-      <button class="texto" id="extension">Extensión para el navegador</button>
-      <label title="Al copiar el enlace de un vídeo, aparece la barra rápida unos segundos">Avisar al copiar <button class="interruptor" id="avisar" role="switch" aria-label="Avisar al copiar un enlace de vídeo"></button></label>
-      <label>Tema <select id="tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
-    </div>
+    <nav id="navApp" aria-label="La app">
+      <button class="nav" data-pagina="1" data-i="novedad"><span>Actualizaciones</span><span class="cuenta" id="cuentaNovedades"></span></button>
+      <button class="nav" data-pagina="0" data-i="tuerca"><span>Ajustes</span><span class="cuenta" id="cuentaOpciones"></span></button>
+    </nav>
   </aside>
 
   <main id="contenido">
+    <div class="aviso" id="aviso" role="alert" hidden></div>
     <section class="vista" id="descargas">
       <header data-tauri-drag-region><h1 data-tauri-drag-region>Descargas</h1><p id="pistaAtajo"></p></header>
       <form class="barra" id="barra">
-        <span data-i="enlace" style="display: flex; color: var(--suave)"></span>
+        <span data-i="enlace" style="display: flex"></span>
         <input id="enlace" placeholder="Pega uno o varios enlaces" aria-label="Enlaces" spellcheck="false" autocomplete="off">
         <div class="segmentos" role="group" aria-label="Qué descargar" id="tipoRapido">
           <button type="button" data-tipo="video">Vídeo</button><button type="button" data-tipo="audio">Audio</button>
         </div>
         <select id="calidadRapida" aria-label="Calidad"></select>
-        <button type="button" class="redondo" id="detalles" data-i="ajustes" aria-label="Elegir detalles" title="Elegir calidad, subtítulos o un fragmento"></button>
+        <button type="button" class="pildora" id="detalles" data-i="ajustes" aria-label="Detalles" title="Elegir calidad, subtítulos o un fragmento"><span>Detalles</span></button>
         <button class="pildora azul" id="bajar">Descargar</button>
       </form>
-      <div class="aviso" id="aviso" role="alert" hidden></div>
       <div class="fichas" id="fichas" hidden></div>
       <div id="bloqueCurso"><header><h2>En curso</h2><button class="texto" id="pausarTodo" hidden>Pausar todo</button></header><div id="curso"></div></div>
       <div id="bloqueFallos" hidden><header><h2>No se pudieron descargar</h2><button class="texto" id="reintentarTodo" hidden>Reintentar todo</button></header><div id="fallos"></div></div>
@@ -64,7 +58,7 @@
     <section class="vista" id="terminadas" hidden>
       <header data-tauri-drag-region><h1 data-tauri-drag-region>Terminadas</h1><button class="texto" id="vaciar" title="Los archivos no se borran">Vaciar la lista</button></header>
       <div class="rejilla" id="listas"></div>
-      <div class="vacio" id="vacioListas" data-i="hecho" data-lado="44">Aquí aparecerá todo lo que descargues.</div>
+      <div class="vacio" id="vacioListas" data-i="terminadas" data-lado="44">Aquí aparecerá todo lo que descargues.</div>
     </section>
 
     <section class="vista" id="opciones" hidden>

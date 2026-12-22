@@ -26,7 +26,7 @@
 1. Descarga el instalador de la [última versión](https://github.com/Burgos100/cliptomaniac/releases/latest) y ábrelo.
 2. Si ya tienes yt-dlp, elige su carpeta. Si no, marca la casilla y el instalador descarga lo necesario de sus páginas oficiales: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) para crear MP3 y unir vídeo y audio, y [Deno](https://github.com/denoland/deno) para YouTube.
 
-Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva. Si la hay, aparece un botón para instalarla.
+Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva de ella o de yt-dlp. Si la hay, **Actualizaciones** lo indica y la instala con un botón.
 
 El instalador no está firmado, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
 
@@ -34,7 +34,7 @@ Requisitos: Windows 10 (1809) u 11 de 64 bits, con WebView2 (Windows 11 ya lo tr
 
 ## Extensión para el navegador
 
-Sirve para Chrome, Edge, Brave y Vivaldi. Se instala desde la app, en **Extensión para el navegador**:
+Sirve para Chrome, Edge, Brave y Vivaldi. Se instala desde la app, en **Ajustes**, **Extensión para el navegador**:
 
 1. Abre `chrome://extensions` y activa el modo de desarrollador.
 2. En la app, pulsa **Mostrar la carpeta** y arrastra la carpeta `extension` a esa página.

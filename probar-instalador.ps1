@@ -46,18 +46,44 @@ foreach ($x in 'yt-dlp', 'ffmpeg', 'ffprobe', 'deno') {
 }
 $avisos = 'HKCU:\Software\Classes\AppUserModelId\local.centro-de-descargas'
 Exigir (Test-Path (Get-ItemProperty $avisos).IconUri) 'los avisos de Windows tienen nombre e icono'
+# Con un yt-dlp antiguo, para probar que la app lo actualiza
+Invoke-WebRequest https://github.com/yt-dlp/yt-dlp/releases/download/2025.06.30/yt-dlp.exe -OutFile "$dir\herramientas\yt-dlp.exe"
 $app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
 # Lee la ventana con la accesibilidad de Windows: el puerto de depuración de WebView2 no funciona como administrador
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $todo = [Windows.Automation.Condition]::TrueCondition
-for ($i = 0; $i -lt 30 -and -not $version; $i++) {
-  Start-Sleep 2
-  $app.Refresh()
-  if (-not $app.MainWindowHandle) { continue }
-  $textos = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo) | ForEach-Object { $_.Current.Name }
-  $version = $textos | Where-Object { $_ -match '^yt-dlp 20' } | Select-Object -First 1
+function Partes { $app.Refresh(); if ($app.MainWindowHandle) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo) } }
+function Textos { Partes | ForEach-Object { $_.Current.Name } }
+function Invocar($patron) {
+  (Partes | Where-Object { $_.Current.Name -match $patron -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  Start-Sleep 1
 }
-Exigir $version "la app encuentra $version. En su ventana: $($textos -join ' | ')"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$fotos = New-Item -ItemType Directory -Force target/fotos
+function Foto($nombre) {
+  [void][Api.Win]::SetForegroundWindow($app.MainWindowHandle)
+  Start-Sleep 1
+  $z = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $b = [Drawing.Bitmap]::new($z.Width, $z.Height)
+  [Drawing.Graphics]::FromImage($b).CopyFromScreen($z.Location, [Drawing.Point]::Empty, $z.Size)
+  $b.Save("$fotos\$nombre.png")
+}
+Exigir (Esperar { (Textos) -match '^Actualizaciones' } 60) 'la app se abre'
+Foto 'descargas'
+Invocar '^Actualizaciones'
+Exigir (Esperar { (Textos) -match '^Disponible la 20' } 60) "ve que yt-dlp es antiguo: $((Textos) -join ' | ')"
+Exigir ((Textos) -contains "Cliptomaniac $((Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version)") 'enseña su propia versión'
+Foto 'actualizaciones'
+Invocar '^Actualizar yt-dlp$'
+Exigir (Esperar { $t = Textos; ($t -match '^yt-dlp 20') -and -not ($t -match '^yt-dlp 2025\.06\.30|Instalando|Disponible la 20') } 120) "actualiza yt-dlp: $((Textos) -join ' | ')"
+Exigir ((& "$dir\herramientas\yt-dlp.exe" --version) -ne '2025.06.30') 'el yt-dlp nuevo funciona'
+Invocar '^General$'
+Invocar '^Oscuro$'
+Foto 'ajustes-oscuro'
+Invocar '^Claro$'
+Foto 'ajustes-claro'
+Invocar '^Volver a Descargas$'
+$textos = Textos
 Exigir (-not ($textos -match 'No encuentro ffmpeg')) 'la app encuentra ffmpeg'
 
 # 2. Enlaces copiados: avisa sin quitar el foco, y se va solo
@@ -103,8 +129,7 @@ $web = New-Item -ItemType Directory -Force "$env:TEMP\web"
 & "$dir\herramientas\ffmpeg.exe" -v error -y -f lavfi -i testsrc=d=2 -pix_fmt yuv420p "$web\Prueba.mp4"
 $servidor = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$web`"" -PassThru -WindowStyle Hidden
 Exigir (Esperar { Test-Connection 127.0.0.1 -TcpPort 8123 -Quiet } 20) 'hay un vídeo que descargar'
-$app.Refresh()
-$partes = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo)
+$partes = Partes
 ($partes | Where-Object { $_.Current.Name -eq 'Enlaces' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('http://127.0.0.1:8123/Prueba.mp4')
 ($partes | Where-Object { $_.Current.Name -eq 'Descargar' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 [void][Api.Win]::SetForegroundWindow($delante)

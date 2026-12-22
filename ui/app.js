@@ -6,12 +6,14 @@ import { abrirHoja } from "./hoja.js";
 const $ = id => document.getElementById(id);
 const ventana = window.__TAURI__.window.getCurrentWindow();
 let prefs = C.leerPrefs(), base = { video: "", audio: "" }, cats = [], porFlag = {}, categoria = 0, verMas = false;
+// Las dos primeras categorías son de la app; el resto, de yt-dlp
+const novedades = { app: { nombre: "Cliptomaniac", version: "" }, yt: { nombre: "yt-dlp", version: "" } };
 // Opciones que hacen algo por sí solas, sin necesitar un enlace
 const ORDENES = ["--help", "--version", "--update", "--list-extractors", "--extractor-descriptions", "--ap-list-mso", "--list-impersonate-targets", "--rm-cache-dir"];
 const SIN_ENLACE = ["--update-to", "--batch-file", "--load-info-json"];
 
 function avisar(texto) { $("aviso").textContent = texto || ""; $("aviso").hidden = !texto; }
-const conAviso = f => async (...a) => { try { avisar(); await f(...a); } catch (e) { ver("descargas"); avisar(e.message || String(e)); } };
+const conAviso = f => async (...a) => { try { avisar(); await f(...a); } catch (e) { avisar(e.message || String(e)); } };
 function guardar() { C.guardarPrefs(prefs); pintarBarra(); pintarFichas(); }
 
 function ver(vista) {
@@ -19,8 +21,7 @@ function ver(vista) {
   document.querySelectorAll("[data-vista]").forEach(b => b.setAttribute("aria-pressed", b.dataset.vista === vista));
   const op = vista === "opciones";
   $("lateral").classList.toggle("ancho", op);
-  $("contenido").classList.toggle("gris", op);
-  $("navPrincipal").hidden = $("tarjetaVersion").hidden = op;
+  $("navPrincipal").hidden = $("navApp").hidden = op;
   $("navOpciones").hidden = $("volver").hidden = !op;
   if (op) pintarOpciones();
 }
@@ -43,8 +44,7 @@ function pintarFichas() {
   $("fichas").replaceChildren("También se aplica:", ...flags.map(f => {
     const o = duenna(f) || { nombre: f };
     const valor = C.esSecreta(f) ? "••••" : prefs.elegidas[f].map(g => g.join(" ")).filter(Boolean).join("; ");
-    return crear("button", { textContent: (o.no === f ? "No: " : "") + o.nombre + (valor && ": " + valor) + "  ✕", title: "Dejar de aplicar",
-      onclick: () => { delete prefs.elegidas[f]; guardar(); } });
+    return crear("button", { title: "Dejar de aplicar", onclick: () => { delete prefs.elegidas[f]; guardar(); } }, (o.no === f ? "No: " : "") + o.nombre + (valor && ": " + valor), icono("cerrar", 14));
   }));
 }
 
@@ -77,7 +77,7 @@ $("detalles").onclick = conAviso(async () => {
   const lista = enlaces();
   if (lista.length !== 1) throw new Error("Para elegir detalles, pega un solo enlace.");
   abrirHoja($("hoja"), lista[0], prefs, base, {
-    guardar, elegirCarpeta, descargar: (d, info) => encargar(lista, d, info).catch(e => avisar(e.message || String(e))), opciones: () => ver("opciones") });
+    guardar, elegirCarpeta, descargar: (d, info) => encargar(lista, d, info).catch(e => avisar(e.message || String(e))), opciones: () => abrirPagina(2) });
 });
 
 async function elegirCarpeta(tipo) {
@@ -257,9 +257,11 @@ function control(o, marcar) {
 function filaOpcion(o) {
   const fila = crear("div", { className: "opcion" });
   const marcar = () => fila.classList.toggle("activa", !!(prefs.elegidas[o.flag] || prefs.elegidas[o.no]));
+  const ingles = crear("p", { className: "ingles", lang: "en", hidden: true, textContent: `${o.flag}: ${o.ayuda}` });
+  const masInfo = crear("button", { title: "Explicación original, en inglés", "aria-label": "Explicación original, en inglés", "aria-expanded": false,
+    onclick: () => { ingles.hidden = !ingles.hidden; masInfo.setAttribute("aria-expanded", !ingles.hidden); } }, icono("info", 16));
   fila.append(crear("div", { className: "que" }, crear("label", { className: "nombre", htmlFor: "op" + o.flag, textContent: o.nombre }),
-    ...(o.pista ? [crear("div", { className: "pista", textContent: o.pista })] : []),
-    crear("details", {}, crear("summary", { textContent: "Explicación en inglés" }), crear("p", { lang: "en", textContent: `${o.flag}: ${o.ayuda}` }))),
+    masInfo, ...(o.pista ? [crear("div", { className: "pista", textContent: o.pista })] : []), ingles),
     crear("div", { className: "control" }, control(o, marcar)));
   marcar();
   return fila;
@@ -268,13 +270,54 @@ const filaCarpeta = (tipo, nombre) => crear("div", { className: "opcion" },
   crear("div", { className: "que" }, crear("div", { className: "nombre", textContent: nombre }), crear("div", { className: "pista", textContent: C.carpetaDe(prefs, tipo, base) })),
   crear("button", { className: "pildora", textContent: "Cambiar", onclick: async () => { await elegirCarpeta(tipo); pintarOpciones(); } }));
 
+const filaApp = (i, nombre, pista, control, clase = "") => crear("div", { className: "opcion" }, icono(i),
+  crear("div", { className: "que" }, crear("div", { className: "nombre", textContent: nombre }), crear("div", { className: "pista " + clase, textContent: pista })), control);
+function paginaGeneral() {
+  const tema = (valor, nombre, ...tonos) => crear("button", { "aria-pressed": prefs.tema === valor, onclick: e => {
+    prefs.tema = valor; guardar(); ponerTema();
+    for (const b of e.currentTarget.parentElement.children) b.setAttribute("aria-pressed", b === e.currentTarget);
+  } }, crear("i", {}, ...tonos.map(t => crear("span", { className: t }))), nombre);
+  const avisos = interruptor("avisar", prefs.avisar, si => { prefs.avisar = si; guardar(); ponerAviso(); });
+  avisos.setAttribute("aria-label", "Avisar al copiar un enlace");
+  return [crear("h2", { textContent: "Tema" }),
+    crear("div", { className: "temas", role: "group", "aria-label": "Tema" }, tema("", "El de Windows", "dia", "noche"), tema("light", "Claro", "dia"), tema("dark", "Oscuro", "noche")),
+    crear("h2", { textContent: "Descargar desde otros programas" }),
+    crear("div", { className: "bloque" },
+      filaApp("portapapeles", "Avisar al copiar un enlace", "Al copiar el enlace de un vídeo, la barra rápida aparece unos segundos.", avisos),
+      filaApp("teclado", "Barra rápida", base.atajo === false ? "Otro programa ya usa Ctrl+Alt+D. Ábrela desde el icono junto al reloj." : "Se abre desde cualquier programa con este atajo.", base.atajo === false ? "" : crear("kbd", { textContent: "Ctrl+Alt+D" })),
+      filaApp("extension", "Extensión para el navegador", "Envía el vídeo que estés viendo en Chrome, Edge, Brave o Vivaldi.", crear("button", { className: "pildora", textContent: "Cómo instalarla", onclick: () => $("dialogoExtension").showModal() }))),
+    crear("h2", { textContent: "Motor de descargas" }),
+    crear("div", { className: "bloque" }, filaApp("carpeta", "Carpeta de yt-dlp", "Cámbiala si has movido yt-dlp.exe a otro sitio.",
+      crear("button", { className: "pildora", textContent: "Cambiar", onclick: conAviso(async () => { if (await pedir("cambiar_yt")) { await cargarOpciones(); buscarVersiones(); } }) })))];
+}
+function paginaNovedades() {
+  const buscando = Object.values(novedades).some(n => n.estado === "buscando"), ocupado = Object.values(novedades).some(n => n.estado === "instalando");
+  const fila = (que, i, para, alInstalar) => {
+    const n = novedades[que], [texto, clase] = n.estado === "buscando" ? ["Buscando…"] : n.estado === "instalando" ? ["Instalando la " + n.nueva + "…"] : n.estado === "fallo" ? ["No se pudo comprobar. Revisa tu conexión."]
+      : n.nueva ? [`Disponible la ${n.nueva}. ${alInstalar}`, "nuevo"] : n.estado === "al día" ? ["Al día", "bien"] : [""];
+    const f = filaApp(i, n.nombre + " " + n.version, para, n.nueva && n.estado !== "buscando" ? crear("button", { className: "pildora azul", disabled: ocupado, textContent: "Actualizar", "aria-label": "Actualizar " + n.nombre, onclick: () => instalar(que) }) : "");
+    f.querySelector(".que").append(crear("div", { className: "pista " + (clase || ""), textContent: texto }));
+    return f;
+  };
+  return [crear("div", { className: "bloque", role: "status" },
+      fila("app", "novedad", "La app: ventanas, barra rápida y avisos.", "La app se cierra y vuelve a abrirse; las descargas se pausan."),
+      fila("yt", "bajar", "El motor que descarga. Si un sitio deja de funcionar, actualízalo.", "")),
+    crear("button", { className: "pildora", disabled: buscando || ocupado, textContent: buscando ? "Buscando…" : "Buscar actualizaciones", onclick: conAviso(buscarVersiones) })];
+}
+const PAGINAS = [
+  { nombre: "General", icono: "tuerca", texto: "Aspecto de la app y formas de enviarle enlaces.", pintar: paginaGeneral },
+  { nombre: "Actualizaciones", icono: "novedad", texto: "Se comprueban al abrir la app y una vez al día.", pintar: paginaNovedades },
+];
+function abrirPagina(n) { categoria = n; verMas = false; $("buscar").value = ""; ver("opciones"); $("opciones").scrollTop = 0; }
+
 const llano = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function pintarOpciones() {
-  if (!cats.length) return;
   const busca = llano($("buscar").value.trim()), palabras = busca.split(/\s+/);
-  $("categorias").replaceChildren(...cats.map((c, i) => crear("button", { className: "nav", "aria-pressed": !busca && i === categoria,
-    onclick: () => { categoria = i; verMas = false; $("buscar").value = ""; pintarOpciones(); $("opciones").scrollTop = 0; } },
-    crear("i", { className: "ficha", style: "background:" + c.color }, icono(c.icono, 18)), crear("span", { textContent: c.nombre }), crear("span", { className: "cuenta", textContent: c.total }))));
+  const nav = [...PAGINAS, ...cats].map((c, i) => crear("button", { className: "nav", "aria-pressed": !busca && i === categoria,
+    onclick: () => { abrirPagina(i); $("categorias").querySelector("[aria-pressed=true]").focus(); } },
+    icono(c.icono), crear("span", { textContent: c.nombre }), crear("span", { className: "cuenta", textContent: c.total || "" })));
+  pintarCuenta(nav[1].lastChild);
+  $("categorias").replaceChildren(crear("h2", { textContent: "Cliptomaniac" }), ...nav.slice(0, 2), ...(cats.length ? [crear("h2", { textContent: "yt-dlp" }), ...nav.slice(2)] : []));
   const bloque = filas => crear("div", { className: "bloque" }, ...filas);
   if (busca) {
     const halladas = [...new Set(cats.flatMap(c => [...c.visibles, ...c.resto]))].filter(o => { const t = llano([o.nombre, o.pista, o.flag, o.no, o.ayuda].join(" ")); return palabras.every(p => t.includes(p)); });
@@ -285,17 +328,19 @@ function pintarOpciones() {
     $("listaOpciones").replaceChildren(...(halladas.length ? [bloque(halladas.map(filaOpcion))] : []));
     return;
   }
-  const c = cats[categoria];
+  const c = [...PAGINAS, ...cats][categoria] || PAGINAS[0];
   $("tituloOpciones").textContent = c.nombre;
   $("textoOpciones").textContent = c.texto;
+  if (c.pintar) return $("listaOpciones").replaceChildren(...c.pintar());
   $("listaOpciones").replaceChildren(
     ...(c.icono === "carpeta" ? [bloque([filaCarpeta("video", "Guardar los vídeos en"), filaCarpeta("audio", "Guardar la música en")])] : []),
     bloque(c.visibles.map(filaOpcion)),
-    ...(!c.resto.length ? [] : verMas ? [bloque(c.resto.map(filaOpcion))] : [crear("button", { className: "texto", textContent: `Ver ${c.resto.length} opciones más`, onclick: () => { verMas = true; pintarOpciones(); } })]));
+    ...(!c.resto.length ? [] : verMas ? [bloque(c.resto.map(filaOpcion))] : [crear("button", { className: "pildora", textContent: `Ver ${c.resto.length} opciones más`, onclick: () => { verMas = true; pintarOpciones(); } })]));
 }
 
 // ---------- Arranque ----------
 C.ponerIconos();
+document.querySelectorAll("[data-carpeta]").forEach(b => { const i = icono("fuera"); i.classList.add("fuera"); b.append(i); });
 $("cerrar").onclick = () => ventana.hide();
 $("minimizar").onclick = () => ventana.minimize();
 $("maximizar").onclick = () => ventana.toggleMaximize();
@@ -307,47 +352,57 @@ ventana.onResized(async () => {
 });
 // El tema cambia las dos ventanas; los colores salen de prefers-color-scheme
 const ponerTema = () => window.__TAURI__.app.setTheme(prefs.tema || null);
-$("tema").value = prefs.tema;
-$("tema").onchange = e => { prefs.tema = e.target.value; guardar(); ponerTema(); };
 ponerTema();
 function ponerAviso() {
-  $("avisar").setAttribute("aria-checked", prefs.avisar);
+  $("avisar")?.setAttribute("aria-checked", prefs.avisar);
   pedir("vigilar", { si: prefs.avisar });
 }
-$("avisar").onclick = () => { prefs.avisar = !prefs.avisar; guardar(); ponerAviso(); };
 ponerAviso();
-$("extension").onclick = () => $("dialogoExtension").showModal();
 $("cerrarExtension").onclick = () => $("dialogoExtension").close();
-$("abrirExtension").onclick = () => pedir("abrir_extension").catch(e => { $("dialogoExtension").close(); ver("descargas"); avisar(e); });
-async function buscarVersion() {
-  const v = await pedir("buscar_version");
-  if (!v) return;
-  $("nueva").hidden = false;
-  $("nueva").textContent = "Actualizar a la " + v;
-  $("nueva").onclick = conAviso(async () => {
-    $("nueva").disabled = true;
-    $("nueva").textContent = "Descargando…";
-    try { await pedir("instalar_version", { version: v }); } finally { $("nueva").disabled = false; $("nueva").textContent = "Actualizar a la " + v; }
-  });
+$("abrirExtension").onclick = () => pedir("abrir_extension").catch(e => { $("dialogoExtension").close(); avisar(e); });
+
+// ---------- Actualizaciones de la app y de yt-dlp ----------
+function pintarCuenta(e) {
+  const n = Object.values(novedades).filter(x => x.nueva).length;
+  e.textContent = n || "";
+  e.title = n ? "Hay algo que actualizar" : "";
+  e.classList.toggle("nueva", n > 0);
 }
-buscarVersion();
-setInterval(buscarVersion, 24 * 3600 * 1000);
-$("cambiarYt").onclick = conAviso(async () => { if (await pedir("cambiar_yt")) await cargarOpciones(); });
+function pintarNovedades() {
+  pintarCuenta($("cuentaNovedades"));
+  if (!$("opciones").hidden && !$("buscar").value) categoria === 1 ? pintarOpciones() : pintarCuenta(document.querySelectorAll("#categorias .nav")[1].lastChild);
+}
+async function buscarVersiones() {
+  await Promise.all(Object.entries(novedades).map(async ([que, n]) => {
+    if (!n.version || ["buscando", "instalando"].includes(n.estado)) return;
+    n.estado = "buscando";
+    pintarNovedades();
+    try { n.nueva = await pedir("buscar_version", { que, actual: n.version }); n.estado = "al día"; } catch { n.estado = "fallo"; }
+    pintarNovedades();
+  }));
+}
+const instalar = que => conAviso(async () => {
+  const n = novedades[que];
+  n.estado = "instalando";
+  pintarNovedades();
+  try {
+    if (que === "app") await pedir("instalar_version", { version: n.nueva });
+    else {
+      const r = await pedir("actualizar");
+      if (!/^Updated|up to date/i.test(r)) throw new Error("No se pudo actualizar yt-dlp: " + r);
+      await cargarOpciones();
+      n.nueva = null;
+    }
+  } finally { n.estado = n.nueva ? "" : "al día"; pintarNovedades(); }
+})();
+setInterval(buscarVersiones, 24 * 3600 * 1000);
+document.querySelectorAll("[data-pagina]").forEach(b => b.onclick = () => abrirPagina(+b.dataset.pagina));
 document.querySelectorAll("[data-vista]").forEach(b => b.onclick = () => ver(b.dataset.vista));
 document.querySelectorAll("[data-carpeta]").forEach(b => b.onclick = conAviso(() => pedir("abrir_carpeta", { ruta: C.carpetaDe(prefs, b.dataset.carpeta, base) })));
 $("volver").onclick = () => ver("descargas");
 $("buscar").oninput = pintarOpciones;
 $("vaciar").onclick = conAviso(async () => { await pedir("vaciar"); await actualizar(); });
 $("cerrarRegistro").onclick = () => $("dialogoRegistro").close();
-$("actualizar").onclick = conAviso(async () => {
-  $("actualizar").disabled = true;
-  $("actualizar").textContent = "Buscando…";
-  const r = await pedir("actualizar");
-  await cargarOpciones();
-  $("actualizar").disabled = false;
-  $("actualizar").textContent = /up to date/i.test(r) ? "Ya tienes la última" : /^Updated/i.test(r) ? "Actualizado" : "Actualizar yt-dlp";
-  if ($("actualizar").textContent === "Actualizar yt-dlp") throw new Error("No se pudo actualizar: " + r);
-});
 addEventListener("contextmenu", e => { if (!e.target.closest("input, pre, .aviso, .error")) e.preventDefault(); });
 addEventListener("storage", () => { const secretas = Object.entries(prefs.elegidas).filter(([f]) => C.esSecreta(f)); prefs = C.leerPrefs(); Object.assign(prefs.elegidas, Object.fromEntries(secretas)); pintarBarra(); pintarFichas(); ponerAviso(); });
 
@@ -359,8 +414,8 @@ async function cargarOpciones() {
   porFlag = Object.fromEntries(secciones.flatMap(s => s.opciones).map(x => [x.flag, x]));
   // Una opción guardada puede haber desaparecido en una versión nueva de yt-dlp
   for (const f of Object.keys(prefs.elegidas)) if (!duenna(f)) delete prefs.elegidas[f];
-  $("version").textContent = "yt-dlp " + o.version;
-  $("pistaAtajo").textContent = o.atajo ? "Desde cualquier sitio: Ctrl+Alt+D" : "";
+  novedades.yt.version = o.version;
+  $("pistaAtajo").replaceChildren(...(o.atajo ? ["Barra rápida ", crear("kbd", { textContent: "Ctrl+Alt+D" })] : []));
   if (!o.ffmpeg) avisar("No encuentro ffmpeg. Sin él no se pueden crear MP3 ni unir vídeo y audio: pon ffmpeg.exe en la misma carpeta que yt-dlp.exe o vuelve a abrir el instalador para descargarlo.");
   pintarFichas();
   if (!$("opciones").hidden) pintarOpciones();
@@ -368,7 +423,10 @@ async function cargarOpciones() {
 pintarBarra();
 ver("descargas");
 $("bajar").disabled = $("detalles").disabled = true;
-conAviso(async () => { await cargarOpciones(); $("bajar").disabled = $("detalles").disabled = false; })();
+conAviso(async () => {
+  novedades.app.version = await window.__TAURI__.app.getVersion();
+  try { await cargarOpciones(); $("bajar").disabled = $("detalles").disabled = false; } finally { buscarVersiones(); }
+})();
 for (;;) {
   if (!document.hidden) await actualizar().catch(e => avisar(String(e)));
   await new Promise(r => setTimeout(r, 500));

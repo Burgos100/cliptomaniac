@@ -1,4 +1,4 @@
-//! Actualización de la propia app desde las versiones publicadas en GitHub.
+//! Actualización de la propia app, y aviso de la de yt-dlp, desde las versiones publicadas en GitHub.
 use crate::motor;
 use serde_json::Value;
 use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
@@ -21,12 +21,13 @@ fn mas_nueva(publicada: &str, actual: &str) -> bool {
     matches!((numeros(publicada), numeros(actual)), (Some(p), Some(a)) if p > a)
 }
 
-/// Número de la versión publicada si es más nueva que esta. Sin conexión no pasa nada: se mira otro día.
+/// Número de la versión publicada de la app o de yt-dlp, si es más nueva que la actual.
 #[tauri::command(async)]
-pub fn buscar_version(app: AppHandle) -> Option<String> {
-    let v: Value = serde_json::from_slice(&curl(&[&format!("https://api.github.com/repos/{REPO}/releases/latest")])?).ok()?;
-    let publicada = v["tag_name"].as_str()?.trim_start_matches('v');
-    mas_nueva(publicada, &app.package_info().version.to_string()).then(|| publicada.to_string())
+pub fn buscar_version(que: String, actual: String) -> Result<Option<String>, String> {
+    let repo = if que == "yt" { "yt-dlp/yt-dlp" } else { REPO };
+    let v: Value = curl(&[&format!("https://api.github.com/repos/{repo}/releases/latest")]).and_then(|r| serde_json::from_slice(&r).ok()).ok_or("GitHub no responde")?;
+    let publicada = v["tag_name"].as_str().ok_or("GitHub no responde")?.trim_start_matches('v');
+    Ok(mas_nueva(publicada, &actual).then(|| publicada.to_string()))
 }
 
 // shortcut: se fía de HTTPS y de la cuenta de GitHub, firmar las versiones si el proyecto crece
@@ -51,4 +52,6 @@ pub fn instalar_version(app: AppHandle, version: String) -> Result<(), String> {
 fn compara_versiones_por_numeros() {
     assert!(mas_nueva("1.10.0", "1.9.3") && mas_nueva("2.0", "1.9.9"));
     assert!(!mas_nueva("1.1.0", "1.1.0") && !mas_nueva("1.0.9", "1.1.0") && !mas_nueva("1.2.0-beta", "1.1.0") && !mas_nueva("", "1.1.0"));
+    // yt-dlp: por fecha, y las diarias llevan la hora detrás
+    assert!(mas_nueva("2026.12.12", "2026.08.01") && !mas_nueva("2026.12.12", "2026.12.12.233045"));
 }
