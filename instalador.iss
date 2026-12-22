@@ -40,6 +40,10 @@ Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\io.github.burgo
 Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\io.github.burgos100.cliptomaniac"; ValueType: string; ValueData: "{app}\navegador.json"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\io.github.burgos100.cliptomaniac"; ValueType: string; ValueData: "{app}\navegador.json"; Flags: uninsdeletekey
 
+; Nombre e icono de los avisos de Windows
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#Id}"; ValueType: string; ValueName: "DisplayName"; ValueData: "Cliptomaniac"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#Id}"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\extension\icono128.png"
+
 [Icons]
 Name: "{autoprograms}\Cliptomaniac"; Filename: "{app}\Cliptomaniac.exe"
 Name: "{autodesktop}\Cliptomaniac"; Filename: "{app}\Cliptomaniac.exe"; Tasks: escritorio

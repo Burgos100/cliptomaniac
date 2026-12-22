@@ -96,6 +96,8 @@ button:not(:disabled):active { opacity: .7; }
 .vista > header h1 { flex: 1; }
 .vista > header p { color: var(--suave); }
 .vista h2 { margin: 24px 0 8px; }
+.vista div > header { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 4px; min-height: 32px; }
+.vista div > header h2 { margin: 0; }
 
 .barra { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 7px 0 18px; border-radius: 27px; background: var(--gris); }
 .barra:focus-within { box-shadow: 0 0 0 2px var(--azul); }
@@ -187,6 +189,18 @@ dialog::backdrop { background: rgba(30,36,70,.35); backdrop-filter: blur(8px); }
 #hoja footer .destino { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--enlace); }
 #hoja footer .destino:hover span { text-decoration: underline; }
 #hoja footer .destino span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hoja .izq.con-lista > .portada { flex: 0 0 110px; min-height: 0; }
+#hoja .izq.con-lista h1 { font-size: 18px; -webkit-line-clamp: 2; }
+.videos { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.videos header { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 4px; }
+.videos > div { flex: 1; min-height: 0; overflow: auto; padding: 2px 14px; border-radius: 14px; background: var(--placa); }
+.videos label { display: flex; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--linea); content-visibility: auto; contain-intrinsic-height: 40px; }
+.videos label:last-child { border: 0; }
+.videos label:hover span { color: var(--enlace); }
+.videos input { width: 24px; height: 24px; margin: 0; padding: 0; flex: none; accent-color: var(--azul); }
+.videos input:focus-visible { outline-offset: -2px; }
+.videos span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.videos small { font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
 .tramo header { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; }
 .tramo header h2 { flex: 1; }
 .tramo header input { width: 74px; height: 32px; border: 0; border-radius: 8px; background: var(--gris2); text-align: center; font-variant-numeric: tabular-nums; }
@@ -211,6 +225,10 @@ dialog::backdrop { background: rgba(30,36,70,.35); backdrop-filter: blur(8px); }
 
 @media (max-width: 960px) { .fila .portada { width: 112px; height: 63px; } .vista { padding: 0 22px 22px; } .opcion .control { width: 240px; } }
 @media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; } .progreso.sinfin div { animation: none; width: 100% !important; opacity: .4; } }
+#dialogoCancelar { width: min(460px, calc(100vw - 60px)); padding: 24px 28px; }
+#dialogoCancelar h2 { font-size: 18px; }
+#dialogoCancelar p { margin: 8px 0 22px; color: var(--suave); overflow-wrap: anywhere; }
+#dialogoCancelar footer { display: flex; justify-content: flex-end; gap: 10px; }
 #dialogoExtension { width: min(560px, calc(100vw - 60px)); padding: 16px 16px 24px 28px; }
 #dialogoExtension header { display: flex; align-items: center; margin-bottom: 8px; }
 #dialogoExtension h2 { flex: 1; }

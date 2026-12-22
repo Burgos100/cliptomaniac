@@ -2,27 +2,28 @@
 import * as C from "./comun.js";
 import { crear, icono, portada } from "./comun.js";
 
-export async function abrirHoja(hoja, url, prefs, base, hacer) {
+/** entera: lee la lista de reproducción a la que pertenece el vídeo del enlace. */
+export async function abrirHoja(hoja, url, prefs, base, hacer, entera = false) {
   const cerrar = () => hoja.close();
-  hoja.replaceChildren(crear("div", { className: "espera" }, crear("p", { textContent: "Leyendo el enlace…" }),
+  hoja.replaceChildren(crear("div", { className: "espera" }, crear("p", { textContent: entera ? "Leyendo la lista…" : "Leyendo el enlace…" }),
     crear("div", { className: "progreso sinfin" }, crear("div")), crear("button", { className: "pildora", textContent: "Cancelar", onclick: cerrar })));
   const turno = hoja.turno = Symbol();
-  hoja.showModal();
+  if (!hoja.open) hoja.showModal();
   let info;
-  try { info = await C.analizar(url, prefs.elegidas); } catch (e) {
+  try { info = await C.analizar(url, prefs.elegidas, entera); } catch (e) {
     if (hoja.turno === turno && hoja.open) hoja.replaceChildren(crear("div", { className: "espera" }, crear("h1", { textContent: "No se pudo leer el enlace" }),
       crear("p", { textContent: C.explicar(e.message || String(e)), title: String(e), style: "user-select: text" }), crear("button", { className: "pildora", textContent: "Cerrar", onclick: cerrar })));
     return;
   }
   if (hoja.turno !== turno || !hoja.open) return; // se cerró mientras tanto
 
-  const esLista = info.cuantos != null, conLista = !esLista && /[?&]list=/.test(url), corta = !esLista && info.duracion > 1 && !info.directo;
+  const esLista = info.cuantos != null, conLista = /[?&]list=/.test(url) && (!esLista || entera), corta = !esLista && info.duracion > 1 && !info.directo;
   const soloAudio = !esLista && !info.calidades.length && info.audio != null;
   const calidades = info.calidades.length ? info.calidades.slice(0, 6) : esLista ? [2160, 1080, 720, 480].map(altura => ({ altura })) : [{ altura: 0 }];
   const subs = esLista ? { idiomas: ["es", "es-.*"] } : C.subtitulos(info);
   // La calidad preferida o, si no existe, la más cercana por debajo
   const cercana = h => !h ? calidades[0].altura : (calidades.find(c => c.altura <= h) || calidades.at(-1)).altura;
-  const d = { ...prefs, tipo: soloAudio ? "audio" : prefs.tipo, altura: cercana(prefs.altura), entera: false };
+  const d = { ...prefs, tipo: soloAudio ? "audio" : prefs.tipo, altura: cercana(prefs.altura) };
   let desde = 0, hasta = Math.floor(info.duracion), porPartes = false;
 
   const tipos = crear("div", { className: "segmentos", role: "group", "aria-label": "Qué descargar" },
@@ -39,11 +40,11 @@ export async function abrirHoja(hoja, url, prefs, base, hacer) {
       ? calidades.map((c, i) => fila(c.altura ? C.nombreAltura(c.altura) : "Vídeo", nota(c.altura, i), c.peso, d.altura === c.altura, () => { d.altura = c.altura; }))
       : [["mp3", "MP3", "Suena en cualquier sitio"], ["m4a", "M4A", "Buena calidad, ocupa poco"], ["flac", "FLAC", "Para editar, ocupa más"], ["best", "Original", "Sin convertir", info.audio]]
         .map(([v, n, t, p]) => fila(n, t, p, d.audio === v, () => { d.audio = v; }))));
-    const extra = (clave, nombre, texto, puede = true) => crear("div", { className: "extra" },
+    const extra = (clave, nombre, texto, puede = true, si = d[clave], cambiar = () => { d[clave] = !d[clave]; pintar(); }) => crear("div", { className: "extra" },
       crear("div", { id: "ex" + clave }, nombre, ...(texto ? [crear("small", { textContent: texto })] : [])),
-      crear("button", { className: "interruptor", role: "switch", "aria-labelledby": "ex" + clave, "aria-checked": puede && !!d[clave], disabled: !puede, onclick: () => { d[clave] = !d[clave]; pintar(); } }));
+      crear("button", { className: "interruptor", role: "switch", "aria-labelledby": "ex" + clave, "aria-checked": puede && !!si, disabled: !puede, onclick: cambiar }));
     extras.replaceChildren(
-      ...(conLista ? [extra("entera", "Toda la lista de reproducción", "El enlace incluye una")] : []),
+      ...(conLista ? [extra("entera", "Lista de reproducción", esLista ? "Marca los vídeos que quieres" : "El enlace incluye una", true, esLista, () => abrirHoja(hoja, url, prefs, base, hacer, !esLista))] : []),
       ...(d.tipo === "video" ? [extra("subs", "Subtítulos en español", !subs ? "Este vídeo no tiene" : subs.automaticos ? "Generados por el sitio" : "", !!subs)] : []),
       extra("caratula", "Carátula, título y autor"),
       ...(/youtube/i.test(info.sitio) ? [extra("patrocinios", "Quitar patrocinios", "Corta los anuncios del autor")] : []));
@@ -78,21 +79,42 @@ export async function abrirHoja(hoja, url, prefs, base, hacer) {
     medir();
   }
 
-  const descargar = () => {
+  // ---------- Vídeos de una lista ----------
+  const videos = crear("section", { className: "videos", hidden: !esLista }), bajar = crear("button", { className: "pildora azul", textContent: "Descargar", autofocus: true });
+  const casillas = (info.entradas || []).map((v, i) => crear("input", { type: "checkbox", checked: !!v.titulo || !info.entradas.some(x => x.titulo), "aria-label": v.titulo || `Vídeo ${i + 1}` }));
+  const marcados = () => casillas.flatMap((c, i) => c.checked ? [i + 1] : []);
+  if (esLista) {
+    const cuenta = crear("h2", { role: "status" }), alternar = crear("button", { className: "texto" });
+    const contar = () => {
+      const n = marcados().length;
+      cuenta.textContent = `${n} de ${casillas.length}`;
+      alternar.textContent = n === casillas.length ? "Quitar todos" : "Marcar todos";
+      bajar.disabled = !n;
+      bajar.textContent = n ? `Descargar ${n}` : "Descargar";
+    };
+    alternar.onclick = () => { const si = marcados().length < casillas.length; casillas.forEach(c => { c.checked = si; }); contar(); };
+    videos.onchange = contar;
+    videos.append(crear("header", {}, cuenta, alternar), crear("div", {}, ...info.entradas.map((v, i) => crear("label", { title: v.titulo || "" }, casillas[i],
+      crear("span", { textContent: v.titulo || (casillas[i].checked ? `Vídeo ${i + 1}` : "No disponible") }), crear("small", { textContent: v.duracion ? C.tiempo(v.duracion) : "" })))));
+    contar();
+  }
+
+  bajar.onclick = () => {
+    const elegidos = marcados();
     Object.assign(prefs, { tipo: d.tipo, audio: d.audio, caratula: d.caratula, patrocinios: d.patrocinios });
     if (d.tipo === "video") { if (calidades.length > 1) prefs.altura = d.altura; if (subs) prefs.subs = d.subs; }
     hacer.guardar();
     cerrar();
-    hacer.descargar({ ...d, subs: d.subs && subs, lista: conLista ? d.entera : undefined, patrocinios: d.patrocinios && /youtube/i.test(info.sitio),
-      tramo: porPartes ? [desde, hasta] : null }, d.entera ? {} : info);
+    hacer.descargar({ ...d, subs: d.subs && subs, lista: conLista ? esLista : undefined, elegidos: elegidos.length < casillas.length ? elegidos : undefined, patrocinios: d.patrocinios && /youtube/i.test(info.sitio),
+      tramo: porPartes ? [desde, hasta] : null }, info);
   };
   pintar();
   hoja.replaceChildren(
-    crear("section", { className: "izq" }, portada(info.miniatura), crear("h1", { textContent: info.titulo || url }),
+    crear("section", { className: esLista ? "izq con-lista" : "izq" }, portada(info.miniatura), crear("h1", { textContent: info.titulo || url }),
       crear("p", { className: "sub", textContent: [info.canal, C.nombreSitio(info.sitio), esLista ? info.cuantos + " elementos" : info.directo ? "En directo" : info.duracion ? C.tiempo(info.duracion) : ""].filter(Boolean).join(", ") }),
-      crear("div", { style: "flex: 0 1 auto; margin-top: auto" }, tramo)),
+      ...(esLista ? [videos] : [crear("div", { style: "flex: 0 1 auto; margin-top: auto" }, tramo)])),
     crear("section", { className: "der" }, tipos, crear("div", { className: "listas" }, opciones, extras),
       crear("button", { className: "texto", style: "align-self: flex-start", textContent: "Todas las opciones", onclick: () => { cerrar(); hacer.opciones(); } }),
       crear("footer", {}, crear("button", { className: "destino", title: "Cambiar la carpeta", onclick: async () => { await hacer.elegirCarpeta(d.tipo); pintar(); } }, icono("carpeta"), destino),
-        crear("button", { className: "pildora", textContent: "Cancelar", onclick: cerrar }), crear("button", { className: "pildora azul", textContent: "Descargar", autofocus: true, onclick: descargar }))));
+        crear("button", { className: "pildora", textContent: "Cancelar", onclick: cerrar }), bajar)));
 }

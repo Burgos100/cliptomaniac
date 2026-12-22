@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod avisos;
 mod enlaces;
 mod motor;
 mod version;
@@ -17,7 +18,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     webview::PageLoadEvent,
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, RunEvent, State, WebviewWindow, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -185,6 +186,11 @@ fn accion(app: AppHandle, id: u64, que: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
+fn todas(app: AppHandle, que: String) {
+    motor::todas(&app, &que)
+}
+
+#[tauri::command(async)]
 fn vaciar(app: AppHandle) {
     motor::vaciar_terminadas(&app)
 }
@@ -332,8 +338,9 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+            version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, todas, vaciar, elegir, abrir_carpeta, altura, abrir_principal
         ])
-        .run(contexto)
-        .expect("no se pudo abrir la ventana");
+        .build(contexto)
+        .expect("no se pudo abrir la ventana")
+        .run(|app, e| if let RunEvent::Exit = e { avisos::retirar(app) });
 }

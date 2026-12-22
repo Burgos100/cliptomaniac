@@ -14,6 +14,7 @@ Add-Type -Name Win -Namespace Api -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string clase, string titulo);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr v);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr v);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint que, uint x, uint y, uint dato, IntPtr extra);
 '@
@@ -33,6 +34,7 @@ function Desinstalar {
   Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
   Start-Sleep 3
   Exigir (-not (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\io.github.burgos100.cliptomaniac')) 'desinstalar quita el enlace con el navegador'
+  Exigir (-not (Test-Path 'HKCU:\Software\Classes\AppUserModelId\local.centro-de-descargas')) 'desinstalar quita el nombre de los avisos'
   Exigir (-not (Test-Path "$dir\Cliptomaniac.exe") -and -not (Test-Path "$dir\extension") -and -not (Test-Path "$dir\herramientas")) 'desinstalar no deja restos'
 }
 
@@ -42,6 +44,8 @@ foreach ($x in 'yt-dlp', 'ffmpeg', 'ffprobe', 'deno') {
   $v = & "$dir\herramientas\$x.exe" $(if ($x -like 'ff*') { '-version' } else { '--version' })
   Exigir ($LASTEXITCODE -eq 0) "funciona $x $(@($v)[0])"
 }
+$avisos = 'HKCU:\Software\Classes\AppUserModelId\local.centro-de-descargas'
+Exigir (Test-Path (Get-ItemProperty $avisos).IconUri) 'los avisos de Windows tienen nombre e icono'
 $app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
 # Lee la ventana con la accesibilidad de Windows: el puerto de depuración de WebView2 no funciona como administrador
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -93,6 +97,33 @@ Pulsar 'No avisar más'
 Exigir (Esperar { -not (Visible) } 3) 'No avisar más la oculta'
 Set-Clipboard 'https://vimeo.com/76979871'
 Exigir (-not (Esperar { Visible } 3)) 'y ya no avisa'
+
+# Descarga un vídeo de verdad y avisa al terminar
+$web = New-Item -ItemType Directory -Force "$env:TEMP\web"
+& "$dir\herramientas\ffmpeg.exe" -v error -y -f lavfi -i testsrc=d=2 -pix_fmt yuv420p "$web\Prueba.mp4"
+$servidor = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$web`"" -PassThru -WindowStyle Hidden
+Exigir (Esperar { Test-Connection 127.0.0.1 -TcpPort 8123 -Quiet } 20) 'hay un vídeo que descargar'
+$app.Refresh()
+$partes = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo)
+($partes | Where-Object { $_.Current.Name -eq 'Enlaces' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('http://127.0.0.1:8123/Prueba.mp4')
+($partes | Where-Object { $_.Current.Name -eq 'Descargar' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+[void][Api.Win]::SetForegroundWindow($delante)
+# PowerShell 7 no lee las API de WinRT; el 5.1 sí
+$leer = '[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory("local.centro-de-descargas") | ForEach-Object { $_.Content.InnerText }'
+$boton = $null
+for ($n = 0; $n -lt 60 -and -not $boton; $n++) {
+  Start-Sleep -Milliseconds 500
+  $boton = [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $todo) | Where-Object { $_.Current.ClassName -eq 'Windows.UI.Core.CoreWindow' } |
+    ForEach-Object { $_.FindAll('Descendants', $todo) } | Where-Object { $_.Current.Name -eq 'Ver en la carpeta' } | Select-Object -First 1
+}
+$avisado = powershell.exe -NoProfile -Command $leer
+Exigir (Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))\Prueba*.mp4") 'descarga un vídeo'
+Exigir ($boton -or $avisado -match 'Descarga terminada') "avisa al terminar: $avisado"
+if ($boton) {
+  $boton.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  Exigir (Esperar { (New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.LocationURL -like '*Videos*' } } 10) 'el botón del aviso abre la carpeta'
+} else { 'sin comprobar: este Windows no enseña el aviso en pantalla, así que no se pulsa su botón' }
+Stop-Process $servidor.Id
 Stop-Process $bloc.Id -ErrorAction SilentlyContinue
 
 # 3. La extensión, con la app abierta y con la app cerrada

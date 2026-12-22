@@ -45,7 +45,7 @@
       <header data-tauri-drag-region><h1 data-tauri-drag-region>Descargas</h1><p id="pistaAtajo"></p></header>
       <form class="barra" id="barra">
         <span data-i="enlace" style="display: flex; color: var(--suave)"></span>
-        <input id="enlace" placeholder="Pega un enlace" aria-label="Enlace" spellcheck="false" autocomplete="off">
+        <input id="enlace" placeholder="Pega uno o varios enlaces" aria-label="Enlaces" spellcheck="false" autocomplete="off">
         <div class="segmentos" role="group" aria-label="Qué descargar" id="tipoRapido">
           <button type="button" data-tipo="video">Vídeo</button><button type="button" data-tipo="audio">Audio</button>
         </div>
@@ -55,7 +55,8 @@
       </form>
       <div class="aviso" id="aviso" role="alert" hidden></div>
       <div class="fichas" id="fichas" hidden></div>
-      <div id="bloqueCurso"><h2>En curso</h2><div id="curso"></div></div>
+      <div id="bloqueCurso"><header><h2>En curso</h2><button class="texto" id="pausarTodo" hidden>Pausar todo</button></header><div id="curso"></div></div>
+      <div id="bloqueFallos" hidden><header><h2>No se pudieron descargar</h2><button class="texto" id="reintentarTodo" hidden>Reintentar todo</button></header><div id="fallos"></div></div>
       <div id="bloqueHoy"><h2>Terminadas hoy</h2><div class="rejilla" id="hoy"></div></div>
       <div class="vacio" id="vacio" data-i="bajar" data-lado="44">Pega el enlace de un vídeo, una canción o una lista. Funciona con YouTube y cientos de sitios más.</div>
     </section>
@@ -77,6 +78,11 @@
 <dialog id="dialogoRegistro" aria-labelledby="tituloRegistro">
   <header><h2 id="tituloRegistro"></h2><button class="redondo" id="cerrarRegistro" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>
   <pre id="textoRegistro" tabindex="0"></pre>
+</dialog>
+<dialog id="dialogoCancelar" role="alertdialog" aria-labelledby="tituloCancelar" aria-describedby="textoCancelar">
+  <h2 id="tituloCancelar">¿Cancelar esta descarga?</h2>
+  <p id="textoCancelar"></p>
+  <footer><button class="pildora" id="siCancelar">Cancelar y borrar</button><button class="pildora azul" id="noCancelar" autofocus>Seguir descargando</button></footer>
 </dialog>
 <dialog id="dialogoExtension" aria-labelledby="tituloExtension">
   <header><h2 id="tituloExtension">Extensión para el navegador</h2><button class="redondo" id="cerrarExtension" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>

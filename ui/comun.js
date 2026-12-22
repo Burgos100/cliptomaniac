@@ -79,7 +79,13 @@ function deOpciones(elegidas, nombre = f => f) {
     }
   return args;
 }
-/** d: tipo, altura (0 = la mejor), contenedor, audio, subs (idiomas), caratula, patrocinios, tramo [desde, hasta], lista */
+/** [1, 2, 3, 7] pasa a "1-3,7" */
+export function rangos(numeros) {
+  const r = [];
+  for (const n of numeros) r.at(-1)?.[1] === n - 1 ? (r.at(-1)[1] = n) : r.push([n, n]);
+  return r.map(([a, b]) => a === b ? a : `${a}-${b}`).join();
+}
+/** d: tipo, altura (0 = la mejor), contenedor, audio, subs (idiomas), caratula, patrocinios, tramo [desde, hasta], lista, elegidos (números de la lista) */
 export function argumentos(d, elegidas, nombre) {
   const args = [];
   if (d.tipo === "video") {
@@ -98,15 +104,16 @@ export function argumentos(d, elegidas, nombre) {
   // Con la calidad y el tramo en el nombre, yt-dlp no confunde una descarga con otra del mismo vídeo
   const trozo = d.tramo ? ` ${d.tramo.map(tiempo).join("-").replaceAll(":", ".")}` : "";
   args.push("-o", `%(title)s [%(id)s]${d.tipo === "video" ? "%(height& {}p|)s" : ""}${trozo}.%(ext)s`);
-  return [...args, ...deOpciones(elegidas, nombre)];
+  // Lo marcado en la lista va al final, para que mande sobre lo puesto en Opciones
+  return [...args, ...deOpciones(elegidas, nombre), ...(d.elegidos ? ["--playlist-items", rangos(d.elegidos)] : [])];
 }
 export const describir = d => d.tipo === "audio" ? "Audio " + (d.audio === "best" ? "original" : d.audio.toUpperCase())
   : `Vídeo ${d.contenedor.toUpperCase()}`.trim() + (d.altura ? ` en ${nombreAltura(d.altura)}` : "");
 
 /** Para analizar un enlace solo sirven las opciones de cuenta y conexión. */
 const DE_CONEXION = /^--(cookies|username|password|twofactor|video-password|netrc|ap-|client-cert|proxy|socket|source-address|impersonate|force-ipv|geo|xff|extractor-args|add-headers|no-check-cert|legacy|js-runtimes|no-js|plugin-dirs|remote-comp)/;
-export const analizar = (url, elegidas) =>
-  pedir("analizar", { url, args: deOpciones(Object.fromEntries(Object.entries(elegidas).filter(([f]) => DE_CONEXION.test(f)))) });
+export const analizar = (url, elegidas, entera) =>
+  pedir("analizar", { url, args: [...deOpciones(Object.fromEntries(Object.entries(elegidas).filter(([f]) => DE_CONEXION.test(f)))), ...(entera ? ["--yes-playlist"] : [])] });
 
 /** Subtítulos en español: los del autor si existen y, si no, los automáticos. */
 export function subtitulos(info) {
@@ -115,9 +122,19 @@ export function subtitulos(info) {
   return propios.length ? { idiomas: propios } : automaticos.length ? { idiomas: automaticos.slice(-1), automaticos: true } : null;
 }
 export const separarEnlaces = t => {
-  const p = t.trim().split(/\s+/).filter(Boolean);
-  return p.length > 1 && p.every(x => /^https?:\/\//.test(x)) ? p : t.trim() ? [t.trim()] : [];
+  const u = new Set(t.split(/\s+/).map(x => x.replace(/[,;]+$/, "")).filter(x => /^https?:\/\/./.test(x)));
+  return u.size ? [...u] : t.trim() ? [t.trim()] : [];
 };
+/** Una casilla de una línea junta lo copiado en varias: se separa con espacios. */
+export function pegarVarios(e) {
+  const t = e.clipboardData.getData("text").trim(), i = e.target;
+  if (!/\n/.test(t)) return;
+  e.preventDefault();
+  i.setRangeText(t.replace(/\s+/g, " "), i.selectionStart, i.selectionEnd, "end");
+  i.dispatchEvent(new Event("input"));
+}
+/** Lo elegido la última vez, para descargar sin analizar antes. */
+export const rapida = prefs => ({ ...prefs, subs: prefs.subs && { idiomas: ["es", "es-.*"] } });
 export const carpetaDe = (prefs, tipo, base) => prefs.carpetas[tipo] || base[tipo];
 
 const ERRORES = [

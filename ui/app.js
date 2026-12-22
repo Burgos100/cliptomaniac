@@ -54,6 +54,7 @@ async function encargar(urls, d, info = {}) {
   for (const u of urls.length ? urls.map(x => [x]) : [[]])
     await pedir("descargar", { encargo: { urls: u, args, carpeta, etiqueta: u.length ? C.describir(d) : "", titulo: info.titulo || "", canal: info.canal || "", miniatura: info.miniatura || "", duracion: info.duracion || 0 } });
   $("enlace").value = "";
+  contarEnlaces();
   ver("descargas");
   await actualizar();
 }
@@ -62,14 +63,14 @@ function enlaces() {
   if (!e.length && !SIN_ENLACE.some(f => prefs.elegidas[f])) { $("enlace").focus(); throw new Error("Pega un enlace primero."); }
   return e;
 }
-const rapida = () => ({ ...prefs, subs: prefs.subs && { idiomas: ["es", "es-.*"] } });
+function contarEnlaces() {
+  const n = C.separarEnlaces($("enlace").value).length;
+  $("bajar").textContent = n > 1 ? `Descargar ${n}` : "Descargar";
+}
 
-$("barra").onsubmit = e => { e.preventDefault(); conAviso(() => encargar(enlaces(), rapida()))(); };
-$("enlace").onpaste = e => { // varios enlaces copiados en líneas distintas
-  const t = e.clipboardData.getData("text");
-  if (/\n/.test(t.trim())) { e.preventDefault(); $("enlace").setRangeText(t.trim().replace(/\s+/g, " "), $("enlace").selectionStart, $("enlace").selectionEnd, "end"); }
-};
-$("enlace").oninput = () => avisar();
+$("barra").onsubmit = e => { e.preventDefault(); conAviso(() => encargar(enlaces(), C.rapida(prefs)))(); };
+$("enlace").onpaste = C.pegarVarios;
+$("enlace").oninput = () => { avisar(); contarEnlaces(); };
 $("tipoRapido").onclick = e => { if (e.target.dataset.tipo) { prefs.tipo = e.target.dataset.tipo; guardar(); } };
 $("calidadRapida").onchange = e => { if (prefs.tipo === "video") prefs.altura = +e.target.value; else prefs.audio = e.target.value; guardar(); };
 $("detalles").onclick = conAviso(async () => {
@@ -96,12 +97,18 @@ function crearFila(t) {
   f.seguir = redondo("seguir", "Continuar", orden(t.id, "continuar"));
   f.repetir = redondo("repetir", "Reintentar", orden(t.id, "continuar"));
   f.ver = redondo("registro", "Ver el registro", () => abrirRegistro(t.id, f.titulo.textContent));
-  f.quitar = redondo("cerrar", "", orden(t.id, "quitar"));
+  f.quitar = redondo("cerrar", "", () => f.t.descargado && !["lista", "error"].includes(f.t.estado) ? preguntarCancelar(f.t) : orden(t.id, "quitar")());
   f.raiz = crear("article", { className: "fila" }, f.portada, crear("div", { className: "cuerpo" }, f.titulo, f.que, f.barra, f.estado),
     crear("div", { className: "botones" }, f.repetir, f.seguir, f.pausar, f.ver, f.quitar));
   return f;
 }
+function preguntarCancelar(t) {
+  $("textoCancelar").textContent = `${t.titulo}. Se borrarán los ${C.tam(t.descargado)} que ya se han descargado.`;
+  $("siCancelar").onclick = () => { $("dialogoCancelar").close(); orden(t.id, "quitar")(); };
+  $("dialogoCancelar").showModal();
+}
 function pintarFila(f, t) {
+  f.t = t;
   const mal = t.estado === "error", lista = t.estado === "lista", activa = ["preparando", "descargando", "procesando"].includes(t.estado);
   C.cambiarPortada(f.portada, t.miniatura);
   f.titulo.textContent = f.titulo.title = t.titulo;
@@ -144,20 +151,31 @@ function colocar(caja, trabajos, mapa, prefijo, nuevo, pintar) {
 async function actualizar() {
   const todos = (await pedir("estado")).reverse();
   const listas = todos.filter(t => t.estado === "lista" && t.archivos.length).sort((a, b) => b.terminado - a.terminado);
-  const curso = todos.filter(t => !listas.includes(t));
+  const fallos = todos.filter(t => t.estado === "error"), curso = todos.filter(t => !listas.includes(t) && !fallos.includes(t));
+  const enPausa = curso.filter(t => t.estado === "pausada").length, porHacer = curso.filter(t => t.estado !== "lista").length;
   const hoy = listas.filter(t => new Date(t.terminado).toDateString() === new Date().toDateString()).slice(0, 8);
   colocar($("curso"), curso, filas, "f", crearFila, pintarFila);
   colocar($("hoy"), hoy, obras, "h", crearObra);
   colocar($("listas"), listas, obras, "l", crearObra);
+  colocar($("fallos"), fallos, filas, "e", crearFila, pintarFila);
   $("bloqueCurso").hidden = !curso.length;
+  $("bloqueFallos").hidden = !fallos.length;
+  $("pausarTodo").hidden = porHacer < 2;
+  $("pausarTodo").textContent = enPausa === porHacer ? "Continuar todo" : "Pausar todo";
+  $("reintentarTodo").hidden = fallos.length < 2;
   $("bloqueHoy").hidden = !hoy.length;
-  $("vacio").hidden = curso.length + hoy.length > 0;
+  $("vacio").hidden = curso.length + fallos.length + hoy.length > 0;
   $("vacioListas").hidden = listas.length > 0;
   $("vaciar").hidden = !listas.length;
-  $("cuentaCurso").textContent = curso.filter(t => !["lista", "error"].includes(t.estado)).length || "";
+  $("cuentaCurso").textContent = porHacer || "";
   $("cuentaListas").textContent = listas.length || "";
   if ($("dialogoRegistro").open) await pintarRegistro();
 }
+
+const paraTodas = que => conAviso(async () => { await pedir("todas", { que }); await actualizar(); })();
+$("pausarTodo").onclick = () => paraTodas($("pausarTodo").textContent === "Continuar todo" ? "continuar" : "pausar");
+$("reintentarTodo").onclick = () => paraTodas("reintentar");
+$("noCancelar").onclick = () => $("dialogoCancelar").close();
 
 let registroDe = 0;
 async function pintarRegistro() {

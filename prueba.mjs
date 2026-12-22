@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { categorias, leerAyuda } from "./ui/opciones.js";
-import { argumentos, leerTiempo, tiempo } from "./ui/comun.js";
+import { argumentos, leerTiempo, rangos, separarEnlaces, tiempo } from "./ui/comun.js";
 
 const aqui = import.meta.dirname;
 const ayuda = execFileSync(process.argv[2] || aqui + "/../yt-dlp.exe", ["--ignore-config", "--encoding", "utf-8", "--help"], { encoding: "utf8", env: { ...process.env, COLUMNS: "5000" } });
@@ -31,6 +31,11 @@ assert.deepEqual([leerTiempo("1:05"), leerTiempo("1:00:05"), leerTiempo("x")], [
 assert.equal(tiempo(3605), "1:00:05");
 
 assert.equal(argumentos({ ...base, tramo: [0, 9] }, {})[1], "res:1080,proto:m3u8,vcodec:h264,acodec:aac");
+
+assert.equal(rangos([1, 2, 3, 7, 9, 10]), "1-3,7,9-10");
+assert.deepEqual(argumentos({ ...base, elegidos: [2, 3] }, { "--playlist-items": [["9"]] }).slice(-4), ["--playlist-items", "9", "--playlist-items", "2-3"]);
+assert.deepEqual(separarEnlaces("Mira: https://a.es/1, y\nhttps://b.es/2 https://a.es/1"), ["https://a.es/1", "https://b.es/2"]);
+assert.deepEqual([separarEnlaces(" ytsearch:dos gatos "), separarEnlaces("  ")], [["ytsearch:dos gatos"], []]);
 
 const sinTexto = todas.filter(o => o.nombre === o.flag).map(o => o.flag);
 console.log(`Bien: ${reales.size} opciones, todas en la interfaz.`, ...(sinTexto.length ? ["Sin traducir:", ...sinTexto] : []));

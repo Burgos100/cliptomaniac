@@ -9,7 +9,9 @@
 - Descarga vídeo o solo audio, con el tamaño real de cada calidad antes de empezar.
 - Recorta un fragmento sin bajar el vídeo entero.
 - Añade subtítulos en español, carátula y datos, y quita patrocinios.
-- Baja listas de reproducción y varias descargas a la vez. Puedes pausarlas y seguir otro día.
+- Baja listas de reproducción, enteras o solo los vídeos que marques.
+- Acepta varios enlaces de una vez. Puedes pausar las descargas y seguir otro día.
+- Avisa con una notificación de Windows cuando termina cada descarga.
 - Reúne todas las opciones de yt-dlp por categorías, con buscador y en español.
 - Abre una barra rápida con **Ctrl+Alt+D** desde cualquier programa.
 - Avisa cuando copias el enlace de un vídeo, para descargarlo con un clic. Se puede desactivar.

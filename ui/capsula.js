@@ -13,7 +13,8 @@ function mensaje(texto, avance) {
 }
 
 async function leer() {
-  const url = $("enlace").value.trim(), mio = ++turno;
+  const urls = C.separarEnlaces($("enlace").value), url = urls[0] || "", mio = ++turno;
+  if (urls.length > 1) return varios(urls);
   if (!/^https?:\/\/\S+$/.test(url)) return mensaje(url && "Pega una dirección completa, que empiece por https://");
   mensaje("Leyendo el enlace…", true);
   const prefs = C.leerPrefs();
@@ -58,6 +59,25 @@ async function leer() {
     losas, crear("div", { className: "pie" }, extras, crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: "Descargar", onclick: () => enviar?.() })));
 }
 
+/** Varios enlaces no se analizan uno a uno: van a la cola con lo elegido la última vez. */
+function varios(urls) {
+  const prefs = C.leerPrefs(), d = C.rapida(prefs);
+  mensaje(`${urls.length} enlaces. Se descargarán como ${C.describir(d)}.`);
+  enviar = async () => {
+    enviar = null;
+    try {
+      base ??= await pedir("opciones");
+      const args = C.argumentos(d, prefs.elegidas);
+      for (const u of urls) await pedir("descargar", { encargo: { urls: [u], args, carpeta: C.carpetaDe(prefs, d.tipo, base), etiqueta: C.describir(d) } });
+    } catch (e) { return mensaje(e.message || String(e)); }
+    $("enlace").value = "";
+    $("enlace").focus();
+    mensaje("");
+    await actualizar();
+  };
+  $("panel").append(crear("div", { className: "pie" }, crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: `Descargar ${urls.length}`, onclick: () => enviar?.() })));
+}
+
 // ---------- En curso ----------
 const minis = new Map();
 function mini() {
@@ -89,6 +109,7 @@ async function actualizar() {
 C.ponerIconos();
 let espera;
 $("enlace").oninput = () => { clearTimeout(espera); espera = setTimeout(leer, 250); };
+$("enlace").onpaste = C.pegarVarios;
 $("entrada").onsubmit = e => { e.preventDefault(); enviar ? enviar() : leer(); };
 $("ocultar").onclick = ocultar;
 // Al abrirse, el foco pasa de la ventana a la página y Windows lo cuenta como pérdida: se comprueba un momento después

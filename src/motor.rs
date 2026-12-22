@@ -1,4 +1,5 @@
 //! Cola de descargas: lanza yt-dlp.exe, sigue su avance y recuerda la lista entre sesiones.
+use crate::avisos;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -19,7 +20,7 @@ const A_LA_VEZ: usize = 3;
 const TERMINADAS_MAX: usize = 200;
 const MARCA: &str = "@@";
 const PROGRESO: &str = "download:@@%(progress.{status,downloaded_bytes,total_bytes,total_bytes_estimate,speed,eta,filename})j";
-const CAMPOS: &str = "title,channel,uploader,thumbnail,duration,playlist_index,playlist_title,n_entries";
+const CAMPOS: &str = "title,channel,uploader,thumbnail,duration,playlist_autonumber,playlist_title,n_entries";
 const SECRETAS: [&str; 5] =
     ["--password", "--video-password", "--ap-password", "--twofactor", "--client-certificate-password"];
 const CONVERSION: [&str; 9] = [
@@ -348,6 +349,21 @@ pub fn vaciar_terminadas(app: &AppHandle) {
     guardar(app);
 }
 
+/// «continuar» sigue con lo que está en pausa; «reintentar», con lo que falló.
+pub fn todas(app: &AppHandle, que: &str) {
+    let de = match que {
+        "pausar" => return pausar_todo(app),
+        "continuar" => Estado::Pausada,
+        "reintentar" => Estado::Error,
+        _ => return,
+    };
+    for t in app.state::<Centro>().trabajos.lock().unwrap().iter_mut().filter(|t| t.estado == de) {
+        t.estado = Estado::Cola;
+        t.intentos = 0;
+    }
+    arrancar(app);
+}
+
 pub fn pausar_todo(app: &AppHandle) {
     let centro = app.state::<Centro>();
     let mut pids = vec![];
@@ -433,7 +449,7 @@ impl Cuenta {
             t.miniatura = texto(&v, "thumbnail").unwrap_or(std::mem::take(&mut t.miniatura));
             t.duracion = v["duration"].as_f64().unwrap_or(t.duracion);
             self.lista = texto(&v, "playlist_title");
-            t.indice = v["playlist_index"].as_u64().unwrap_or(0);
+            t.indice = v["playlist_autonumber"].as_u64().unwrap_or(0);
             t.cuantos = v["n_entries"].as_u64().unwrap_or(0);
             // De un fragmento no se sabe cuánto pesará, solo lo que pesa el vídeo entero
             if otro_video && !t.args.iter().any(|a| a == "--download-sections") {
@@ -509,6 +525,7 @@ fn correr(app: &AppHandle, id: u64, vuelta: u64) -> std::io::Result<()> {
     let codigo = hijo.wait()?.code().unwrap_or(-1);
     let fichas = fs::read_to_string(&ficha).unwrap_or_default();
     let _ = fs::remove_file(&ficha);
+    let mut aviso = None;
     con(app, id, vuelta, |t| {
         cuenta.fichas(t, &fichas);
         t.pid = 0;
@@ -537,7 +554,17 @@ fn correr(app: &AppHandle, id: u64, vuelta: u64) -> std::io::Result<()> {
                 t.error = t.registro.back().cloned().unwrap_or(format!("yt-dlp terminó con el código {codigo}"));
             }
         }
+        aviso = match t.estado {
+            Estado::Lista if t.archivos.is_empty() => None, // una orden, como buscar la versión
+            Estado::Lista if t.error.is_empty() => Some(("Descarga terminada", t.titulo.clone(), true)),
+            Estado::Lista => Some(("Descarga terminada, pero falló algún vídeo", t.titulo.clone(), true)),
+            Estado::Error if !t.urls.is_empty() => Some(("No se pudo descargar", t.titulo.clone(), false)),
+            _ => None,
+        };
     });
+    if let Some((titulo, texto, con_archivo)) = aviso {
+        avisos::avisar(app, id, titulo, &texto, con_archivo);
+    }
     let centro = app.state::<Centro>();
     let mut lista = centro.trabajos.lock().unwrap();
     let sobran = lista.iter().filter(|t| t.estado == Estado::Lista).count().saturating_sub(TERMINADAS_MAX);
@@ -596,13 +623,15 @@ pub fn resumir_info(v: &Value) -> Value {
         "titulo": texto(v, "title"), "canal": texto(v, "channel").or(texto(v, "uploader")),
         "sitio": texto(v, "extractor_key").map(|s| s.trim_end_matches("Tab").to_string()),
         "duracion": duracion, "miniatura": miniatura, "directo": v["is_live"].as_bool().unwrap_or(false),
-        "cuantos": entradas.map(|e| e.len()), "calidades": calidades, "audio": audio,
+        "cuantos": entradas.map(|e| e.len()),
+        "entradas": entradas.map(|e| e.iter().map(|x| serde_json::json!({ "titulo": texto(x, "title"), "duracion": x["duration"] })).collect::<Vec<_>>()),
+        "calidades": calidades, "audio": audio,
         "subs": idiomas("subtitles"), "autosubs": idiomas("automatic_captions"),
     })
 }
 
 pub fn analizar(url: &str, args: &[String]) -> Result<Value, String> {
-    let s = yt().args(args).args(["--no-warnings", "--no-playlist", "--flat-playlist", "-J", "--", url]).output()
+    let s = yt().args(["--no-warnings", "--no-playlist", "--flat-playlist", "-J"]).args(args).args(["--", url]).output()
         .map_err(|e| format!("No se pudo ejecutar yt-dlp: {e}"))?;
     match serde_json::from_slice::<Value>(&s.stdout) {
         Ok(v) if v.is_object() => Ok(resumir_info(&v)),
@@ -630,7 +659,7 @@ mod pruebas {
         c.progreso(&mut t, &json!({"filename":"a.f2.m4a","downloaded_bytes":40,"total_bytes":100,"speed":null}));
         assert_eq!((t.descargado, t.total), (240, 300));
         // el siguiente vídeo de la lista empieza de cero y conserva el archivo del anterior
-        c.fichas(&mut t, "I{}\nF{\"filepath\":\"C:\\\\a.mp4\"}\nI{\"title\":\"Dos\",\"playlist_index\":2,\"filesize_approx\":70}\n");
+        c.fichas(&mut t, "I{}\nF{\"filepath\":\"C:\\\\a.mp4\"}\nI{\"title\":\"Dos\",\"playlist_autonumber\":2,\"filesize_approx\":70}\n");
         assert_eq!((t.descargado, t.total, t.indice, t.archivos.len()), (0, 70, 2, 1));
         assert!(t.parciales.is_empty() && t.sueltos.is_empty());
     }
@@ -678,6 +707,8 @@ mod pruebas {
             {"vcodec":"vp9","acodec":"none","width":3840,"height":2160,"filesize":4000},
             {"vcodec":"none","acodec":"none","width":48,"height":27}]}));
         assert_eq!(r["calidades"], json!([{"altura":2160,"peso":4010.0},{"altura":1080,"peso":910.0}]));
-        assert_eq!((&r["audio"], &r["subs"]), (&json!(15.0), &json!(["es"])));
+        assert_eq!((&r["audio"], &r["subs"], &r["entradas"]), (&json!(15.0), &json!(["es"]), &json!(null)));
+        let l = resumir_info(&json!({"entries":[{"title":"Uno","duration":9},{"title":null}]}));
+        assert_eq!((&l["cuantos"], &l["entradas"]), (&json!(2), &json!([{"titulo":"Uno","duracion":9},{"titulo":null,"duracion":null}])));
     }
 }
