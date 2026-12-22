@@ -198,6 +198,14 @@ dialog::backdrop { background: rgba(30,36,70,.35); backdrop-filter: blur(8px); }
 
 @media (max-width: 960px) { .fila .portada { width: 112px; height: 63px; } .vista { padding: 0 22px 22px; } .opcion .control { width: 240px; } }
 @media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; } .progreso.sinfin div { animation: none; width: 100% !important; opacity: .4; } }
+#dialogoExtension { width: min(560px, calc(100vw - 60px)); padding: 16px 16px 24px 28px; }
+#dialogoExtension header { display: flex; align-items: center; margin-bottom: 8px; }
+#dialogoExtension h2 { flex: 1; }
+#dialogoExtension > :not(header) { margin-right: 12px; }
+#dialogoExtension ol { margin: 14px 0; padding-left: 22px; }
+#dialogoExtension li { padding: 5px 0 5px 4px; }
+#dialogoExtension b { font-weight: 600; user-select: text; }
+#dialogoExtension footer { margin-top: 20px; }
 
 /* ---------- Cápsula ---------- */
 body.capsula { padding: 12px 30px 40px; height: auto; }

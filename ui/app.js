@@ -291,6 +291,15 @@ const ponerTema = () => window.__TAURI__.app.setTheme(prefs.tema || null);
 $("tema").value = prefs.tema;
 $("tema").onchange = e => { prefs.tema = e.target.value; guardar(); ponerTema(); };
 ponerTema();
+function ponerAviso() {
+  $("avisar").setAttribute("aria-checked", prefs.avisar);
+  pedir("vigilar", { si: prefs.avisar });
+}
+$("avisar").onclick = () => { prefs.avisar = !prefs.avisar; guardar(); ponerAviso(); };
+ponerAviso();
+$("extension").onclick = () => $("dialogoExtension").showModal();
+$("cerrarExtension").onclick = () => $("dialogoExtension").close();
+$("abrirExtension").onclick = () => pedir("abrir_extension").catch(e => { $("dialogoExtension").close(); ver("descargas"); avisar(e); });
 async function buscarVersion() {
   const v = await pedir("buscar_version");
   if (!v) return;
@@ -321,7 +330,7 @@ $("actualizar").onclick = conAviso(async () => {
   if ($("actualizar").textContent === "Buscar actualización") throw new Error("No se pudo actualizar: " + r);
 });
 addEventListener("contextmenu", e => { if (!e.target.closest("input, pre, .aviso, .error")) e.preventDefault(); });
-addEventListener("storage", () => { const secretas = Object.entries(prefs.elegidas).filter(([f]) => C.esSecreta(f)); prefs = C.leerPrefs(); Object.assign(prefs.elegidas, Object.fromEntries(secretas)); pintarBarra(); pintarFichas(); });
+addEventListener("storage", () => { const secretas = Object.entries(prefs.elegidas).filter(([f]) => C.esSecreta(f)); prefs = C.leerPrefs(); Object.assign(prefs.elegidas, Object.fromEntries(secretas)); pintarBarra(); pintarFichas(); ponerAviso(); });
 
 async function cargarOpciones() {
   const [o, etiquetas] = await Promise.all([pedir("opciones"), fetch("etiquetas.json").then(r => r.json())]);

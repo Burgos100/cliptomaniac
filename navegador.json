@@ -1,0 +1,9 @@
+{
+  "name": "io.github.burgos100.cliptomaniac",
+  "description": "Cliptomaniac",
+  "path": "Cliptomaniac.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://opndanhpflfhbccaeabaginegefdljce/"
+  ]
+}

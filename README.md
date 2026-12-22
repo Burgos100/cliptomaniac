@@ -12,6 +12,8 @@
 - Baja listas de reproducción y varias descargas a la vez. Puedes pausarlas y seguir otro día.
 - Reúne todas las opciones de yt-dlp por categorías, con buscador y en español.
 - Abre una barra rápida con **Ctrl+Alt+D** desde cualquier programa.
+- Avisa cuando copias el enlace de un vídeo, para descargarlo con un clic. Se puede desactivar.
+- Recibe vídeos desde el navegador con su extensión.
 - Tiene tema claro, oscuro o el de Windows.
 
 ![Ficha de una descarga](docs/ficha-oscuro.png)
@@ -27,6 +29,19 @@ Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva
 El instalador no está firmado, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
 
 Requisitos: Windows 10 (1809) u 11 de 64 bits, con WebView2 (Windows 11 ya lo trae).
+
+## Extensión para el navegador
+
+Sirve para Chrome, Edge, Brave y Vivaldi. Se instala desde la app, en **Extensión para el navegador**:
+
+1. Abre `chrome://extensions` y activa el modo de desarrollador.
+2. En la app, pulsa **Mostrar la carpeta** y arrastra la carpeta `extension` a esa página.
+
+Pulsa su icono para enviar la página que estás viendo, o haz clic derecho en un enlace y elige **Descargar con Cliptomaniac**. Solo lee la dirección de la pestaña cuando la usas, y se la pasa directamente a la app.
+
+## Enlaces copiados
+
+Con **Avisar al copiar** activado, la app mira el texto que copias para reconocer enlaces de YouTube, TikTok, Instagram y otros sitios de vídeo. Lo comprueba en tu PC, no lo guarda, y no se conecta al sitio hasta que pulsas **Elegir calidad**.
 
 ## Compilar
 

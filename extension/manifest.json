@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Cliptomaniac",
+  "version": "1.2.0",
+  "description": "Envía el vídeo que estás viendo a la app Cliptomaniac para Windows.",
+  "minimum_chrome_version": "99",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "fondo.js"
+  },
+  "action": {
+    "default_title": "Descargar con Cliptomaniac",
+    "default_icon": {
+      "16": "icono16.png",
+      "32": "icono32.png",
+      "48": "icono48.png",
+      "128": "icono128.png"
+    }
+  },
+  "icons": {
+    "16": "icono16.png",
+    "32": "icono32.png",
+    "48": "icono48.png",
+    "128": "icono128.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjY1mo7zEMBdCIBXiTnkV40eQfH/puEqbLTGyvD2ZhkKEkszMNZGrfqFAj1WzeAyYZ7ub8NRFJ4U4o05on1iJ0Yo0a6tbdVOvkatjnXAYnrrylILefJSzjz42nlKILSMpVfeFWmUOQdNkl9XQFTiO/3Gcf8YFQ+WrfADDrVms0a9bkxV8hHurS5D0ueVkNKAJlozCQP8MpHJQv18CZsqwmojRNYSs6xElRjckVj929KQ1V6ZUOBdMUmdqSMKTfCtC2bXwA2bNSq5+SFvICzTvQXT+4qVIZyTylceqD7roDTV2xpAyVwj2reEX3lA6yzGPyfh5sbJNUeWSUmhogCTNnQIDAQAB"
+}

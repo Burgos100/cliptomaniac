@@ -9,12 +9,29 @@ function Instalar([string[]]$opciones) {
   $p = Start-Process $instalador -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') + @($opciones | Where-Object { $_ })) -Wait -PassThru
   $p.ExitCode
 }
+# Ventana de la barra rápida
+Add-Type -Name Win -Namespace Api -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string clase, string titulo);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr v);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+'@
+function Capsula { [Api.Win]::FindWindow([NullString]::Value, 'Descarga rápida') }
+function Visible { [Api.Win]::IsWindowVisible((Capsula)) }
+function Esperar([scriptblock]$que, $segundos = 15) { for ($n = 0; $n -lt $segundos * 5; $n++) { if (& $que) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
+function Leer($ventana) {
+  [Windows.Automation.AutomationElement]::FromHandle($ventana).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object {
+    $_.Current.Name
+    $valor = $null
+    if ($_.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$valor)) { $valor.Current.Value }
+  }
+}
 function Exigir($bien, $mensaje) { if (-not $bien) { throw $mensaje } else { "bien: $mensaje" } }
 function Desinstalar {
   Start-Sleep 2
   Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
   Start-Sleep 3
-  Exigir (-not (Test-Path "$dir\Cliptomaniac.exe") -and -not (Test-Path "$dir\herramientas")) 'desinstalar no deja restos'
+  Exigir (-not (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\io.github.burgos100.cliptomaniac')) 'desinstalar quita el enlace con el navegador'
+  Exigir (-not (Test-Path "$dir\Cliptomaniac.exe") -and -not (Test-Path "$dir\extension") -and -not (Test-Path "$dir\herramientas")) 'desinstalar no deja restos'
 }
 
 # 1. Quien no tiene nada: el instalador lo descarga todo
@@ -37,7 +54,39 @@ for ($i = 0; $i -lt 30 -and -not $version; $i++) {
 Exigir $version "la app encuentra $version. En su ventana: $($textos -join ' | ')"
 Exigir (-not ($textos -match 'No encuentro ffmpeg')) 'la app encuentra ffmpeg'
 
-# 2. Con la app abierta, solo /ACTUALIZAR espera a que se cierre, y luego la vuelve a abrir
+# 2. Enlaces copiados: avisa sin quitar el foco, y se va solo
+$bloc = Start-Process notepad -PassThru
+Start-Sleep 4
+$delante = [Api.Win]::GetForegroundWindow()
+Set-Clipboard 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
+Exigir (Esperar { Visible } 5) 'avisa al copiar un vídeo'
+Start-Sleep 1
+Exigir ([Api.Win]::GetForegroundWindow() -eq $delante) 'el aviso no quita el foco'
+Exigir (Esperar { (Leer (Capsula)) -match 'Has copiado un enlace de youtube.com' } 5) 'el aviso dice de dónde es'
+Exigir (Esperar { -not (Visible) } 12) 'el aviso se va solo'
+Set-Clipboard 'https://github.com/yt-dlp/yt-dlp'
+Exigir (-not (Esperar { Visible } 3)) 'no avisa de otros enlaces'
+Stop-Process $bloc.Id -ErrorAction SilentlyContinue
+
+# 3. La extensión, con la app abierta y con la app cerrada
+$navegadores = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+foreach ($n in 0, 1) {
+  $enlace = "https://www.youtube.com/watch?v=jNQXAC9IVRw&t=$n"
+  if ($n) { Stop-Process $app.Id; Start-Sleep 2 }
+  $prueba = Start-Process node -ArgumentList 'probar-extension.mjs', "`"$($navegadores[$n])`"", "`"$dir\extension`"", $enlace -PassThru -NoNewWindow
+  $null = $prueba.Handle
+  Exigir (Esperar { Visible } 40) "la extensión abre la barra rápida desde $(Split-Path $navegadores[$n] -Leaf)"
+  Exigir (Esperar { (Leer (Capsula)) -contains $enlace } 10) 'llega el enlace'
+  Start-Sleep 3
+  Exigir (Visible) 'la barra sigue abierta'
+  Exigir ([Api.Win]::GetForegroundWindow() -eq (Capsula)) 'y está delante'
+  $prueba.WaitForExit()
+  Exigir ($prueba.ExitCode -eq 0) 'la extensión no da errores'
+}
+$app = Get-Process Cliptomaniac
+Exigir (-not $app.MainWindowTitle -or $app.MainWindowTitle -eq 'Descarga rápida') 'si la abre la extensión, la ventana principal no molesta'
+
+# 4. Con la app abierta, solo /ACTUALIZAR espera a que se cierre, y luego la vuelve a abrir
 Exigir ((Instalar) -ne 0) 'no instala encima de la app abierta'
 $p = Start-Process $instalador -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/ACTUALIZAR' -PassThru
 Start-Sleep 4
@@ -52,7 +101,7 @@ Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq "$dir\herramientas") 're
 $app | Stop-Process
 Desinstalar
 
-# 3. Quien ya tiene yt-dlp, en una carpeta con espacios y tildes; la segunda vez tiene que recordarla
+# 5. Quien ya tiene yt-dlp, en una carpeta con espacios y tildes; la segunda vez tiene que recordarla
 $yt = 'C:\mi yt-dlp ñ'
 New-Item -ItemType Directory -Force $yt | Out-Null
 Invoke-WebRequest https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe -OutFile "$yt\yt-dlp.exe"

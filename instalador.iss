@@ -31,6 +31,14 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{c
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "Cliptomaniac.exe"; Flags: ignoreversion
+Source: "navegador.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion
+
+; Así encuentran la app los navegadores. Brave, Vivaldi y Opera leen la clave de Chrome
+[Registry]
+Root: HKCU; Subkey: "Software\Google\Chrome\NativeMessagingHosts\io.github.burgos100.cliptomaniac"; ValueType: string; ValueData: "{app}\navegador.json"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\io.github.burgos100.cliptomaniac"; ValueType: string; ValueData: "{app}\navegador.json"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Chromium\NativeMessagingHosts\io.github.burgos100.cliptomaniac"; ValueType: string; ValueData: "{app}\navegador.json"; Flags: uninsdeletekey
 
 [Icons]
 Name: "{autoprograms}\Cliptomaniac"; Filename: "{app}\Cliptomaniac.exe"

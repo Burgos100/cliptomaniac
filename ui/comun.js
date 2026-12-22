@@ -59,7 +59,7 @@ export function leerTiempo(t) {
 export const nombreAltura = h => h >= 4320 ? "8K" : h >= 2160 ? "4K" : h + "p";
 
 // ---------- Preferencias: las comparten las dos ventanas ----------
-const INICIALES = { tema: "", tipo: "video", altura: 1080, contenedor: "mp4", audio: "mp3", subs: false, caratula: true, patrocinios: false, carpetas: {}, elegidas: {} };
+const INICIALES = { tema: "", avisar: true, tipo: "video", altura: 1080, contenedor: "mp4", audio: "mp3", subs: false, caratula: true, patrocinios: false, carpetas: {}, elegidas: {} };
 export const leerPrefs = () => ({ ...INICIALES, ...JSON.parse(localStorage.getItem("prefs") || "{}") });
 const SECRETA = /^--(password|video-password|ap-password|twofactor|client-certificate-password)$/;
 export const esSecreta = flag => SECRETA.test(flag);

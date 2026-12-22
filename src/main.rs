@@ -1,10 +1,13 @@
 #![windows_subsystem = "windows"]
+mod enlaces;
 mod motor;
 mod version;
 
+use enlaces::{Enlace, Pendiente};
 use motor::{Centro, Encargo};
 use serde_json::{json, Value};
 use std::{
+    ffi::c_void,
     fs,
     path::{Path, PathBuf},
     sync::Mutex,
@@ -46,11 +49,40 @@ fn mostrar(app: &AppHandle) {
     }
 }
 
-fn alternar_capsula(app: &AppHandle) {
-    let Some(v) = app.get_webview_window("capsula") else { return };
-    if v.is_visible().unwrap_or(false) {
+#[link(name = "user32")]
+extern "system" {
+    fn ShowWindow(ventana: *mut c_void, como: i32) -> i32;
+}
+const SW_HIDE: i32 = 0;
+const SW_SHOWNOACTIVATE: i32 = 4;
+
+/// Tauri siempre da el foco al mostrar una ventana, y un aviso no debe interrumpir a quien escribe.
+fn mostrar_nativo(v: &WebviewWindow, como: i32) {
+    if let Ok(h) = v.hwnd() {
+        unsafe { ShowWindow(h.0, como) };
+    }
+}
+
+fn ocultar_capsula(app: &AppHandle) {
+    if let Some(v) = app.get_webview_window("capsula") {
         let _ = v.hide();
-        return;
+        mostrar_nativo(&v, SW_HIDE); // Tauri no oculta lo que no ha mostrado él
+    }
+}
+
+fn alternar_capsula(app: &AppHandle) {
+    if app.get_webview_window("capsula").is_some_and(|v| v.is_visible().unwrap_or(false)) {
+        ocultar_capsula(app);
+    } else {
+        abrir_capsula(app, None);
+    }
+}
+
+fn abrir_capsula(app: &AppHandle, enlace: Option<Enlace>) {
+    let Some(v) = app.get_webview_window("capsula") else { return };
+    let aviso = enlace.as_ref().is_some_and(|e| e.copiado);
+    if enlace.is_some() {
+        *app.state::<Pendiente>().0.lock().unwrap() = enlace;
     }
     // En la pantalla donde está el ratón, centrada y algo por debajo del borde
     let raton = app.cursor_position().unwrap_or_default();
@@ -59,8 +91,12 @@ fn alternar_capsula(app: &AppHandle) {
         let (p, s) = (m.position(), m.size());
         let _ = v.set_position(PhysicalPosition::new(p.x + (s.width as i32 - ancho) / 2, p.y + s.height as i32 / 7));
     }
-    let _ = v.show();
-    let _ = v.set_focus();
+    if aviso {
+        mostrar_nativo(&v, SW_SHOWNOACTIVATE);
+    } else {
+        let _ = v.show();
+        let _ = v.set_focus();
+    }
     let _ = v.emit_to("capsula", "abierta", ());
 }
 
@@ -164,13 +200,31 @@ fn altura(ventana: WebviewWindow, alto: f64) {
 
 #[tauri::command]
 fn abrir_principal(app: AppHandle) {
-    if let Some(c) = app.get_webview_window("capsula") {
-        let _ = c.hide();
-    }
+    ocultar_capsula(&app);
     mostrar(&app);
 }
 
+#[tauri::command]
+fn ocultar(app: AppHandle) {
+    ocultar_capsula(&app);
+}
+
+/// Enseña la carpeta que hay que arrastrar al navegador. La pone el instalador junto a la app.
+#[tauri::command(async)]
+fn abrir_extension() -> Result<(), String> {
+    let carpeta = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("extension");
+    if !carpeta.is_dir() {
+        return Err("No encuentro la extensión. Vuelve a instalar Cliptomaniac".into());
+    }
+    tauri_plugin_opener::reveal_item_in_dir(carpeta).map_err(|e| e.to_string())
+}
+
 fn main() {
+    if enlaces::es_navegador() {
+        return enlaces::atender_navegador();
+    }
+    let enlace = enlaces::de_args(std::env::args());
+    let con_enlace = enlace.is_some();
     let contexto = tauri::generate_context!();
     let datos = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(&contexto.config().identifier);
     let ajuste = datos.join("carpeta-yt-dlp.txt");
@@ -190,7 +244,10 @@ fn main() {
         }
     }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| mostrar(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| match enlaces::de_args(args) {
+            Some(e) => abrir_capsula(app, Some(e)),
+            None => mostrar(app),
+        }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, e| {
@@ -203,8 +260,10 @@ fn main() {
         .manage(Centro::default())
         .manage(Ayuda::default())
         .manage(Ajuste(ajuste))
+        .manage(Pendiente(Mutex::new(enlace)))
         .setup(|app| {
             motor::cargar(app.handle());
+            enlaces::vigilar_portapapeles(app.handle().clone(), |app, e| abrir_capsula(app, Some(e)));
             // Si otro programa ya usa el atajo, la cápsula sigue disponible en el icono junto al reloj
             let _ = app.global_shortcut().register(ATAJO);
             let menu = Menu::with_items(app, &[
@@ -233,22 +292,30 @@ fn main() {
                 .build(app)?;
             Ok(())
         })
-        .on_page_load(|v, p| {
-            // Se muestra ya pintada, sin destello blanco
-            if v.label() == "main" && p.event() == PageLoadEvent::Finished {
-                let _ = v.window().show();
+        .on_page_load(move |v, p| {
+            // Se muestra ya pintada, sin destello blanco. Si la abre la extensión, basta con la cápsula
+            if p.event() == PageLoadEvent::Finished {
+                match v.label() {
+                    "main" if !con_enlace => drop(v.window().show()),
+                    "capsula" if con_enlace => abrir_capsula(v.app_handle(), None),
+                    _ => {}
+                }
             }
         })
         .on_window_event(|v, e| match e {
             // Cerrar la ventana la guarda junto al reloj: las descargas y el atajo siguen
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = v.hide();
+                if v.label() == "capsula" {
+                    ocultar_capsula(v.app_handle());
+                } else {
+                    let _ = v.hide();
+                }
             }
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            version::buscar_version, version::instalar_version, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+            version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
         ])
         .run(contexto)
         .expect("no se pudo abrir la ventana");

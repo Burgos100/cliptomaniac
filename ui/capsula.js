@@ -3,6 +3,7 @@ import { crear, pedir, portada } from "./comun.js";
 
 const $ = id => document.getElementById(id);
 const ventana = window.__TAURI__.window.getCurrentWindow();
+const ocultar = () => pedir("ocultar");
 let base, turno = 0, enviar = null;
 
 function mensaje(texto, avance) {
@@ -87,12 +88,40 @@ C.ponerIconos();
 let espera;
 $("enlace").oninput = () => { clearTimeout(espera); espera = setTimeout(leer, 250); };
 $("entrada").onsubmit = e => { e.preventDefault(); enviar ? enviar() : leer(); };
-$("ocultar").onclick = () => ventana.hide();
+$("ocultar").onclick = ocultar;
 // Al abrirse, el foco pasa de la ventana a la página y Windows lo cuenta como pérdida: se comprueba un momento después
-addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) ventana.hide(); }, 150));
-addEventListener("keydown", e => { if (e.key === "Escape") ventana.hide(); });
+addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) ocultar(); }, 150));
+addEventListener("keydown", e => { if (e.key === "Escape") ocultar(); });
 addEventListener("contextmenu", e => { if (e.target.localName !== "input") e.preventDefault(); });
-ventana.listen("abierta", () => { $("enlace").focus(); $("enlace").select(); actualizar(); });
+
+// ---------- Enlaces copiados o enviados por la extensión ----------
+let despedida;
+const despedir = () => { clearTimeout(despedida); despedida = setTimeout(() => { if (!document.hasFocus()) ocultar(); }, 8000); };
+/** Solo pregunta: no se conecta a ningún sitio hasta que la persona pulsa. */
+function ofrecer(url) {
+  turno++;
+  mensaje("Has copiado un enlace de " + new URL(url).hostname.replace(/^www\./, ""));
+  $("panel").append(crear("div", { className: "pie" },
+    crear("button", { className: "texto", textContent: "No avisar más", onclick: () => { C.guardarPrefs({ ...C.leerPrefs(), avisar: false }); ocultar(); } }),
+    crear("span", { className: "hueco" }), crear("button", { className: "pildora azul", textContent: "Elegir calidad", onclick: leer })));
+  despedir();
+}
+async function recibir() {
+  const e = await pedir("enlace_pendiente");
+  clearTimeout(despedida);
+  if (e) $("enlace").value = e.url;
+  if (e?.copiado) ofrecer(e.url);
+  else {
+    $("enlace").focus();
+    $("enlace").select();
+    if (e) leer();
+  }
+  await actualizar();
+}
+addEventListener("pointerover", () => clearTimeout(despedida));
+document.documentElement.addEventListener("pointerleave", () => { if (!document.hasFocus()) despedir(); });
+await ventana.listen("abierta", recibir);
+recibir();
 // La ventana mide lo que mide su contenido
 new ResizeObserver(() => pedir("altura", { alto: $("capsula").offsetHeight + 52 })).observe($("capsula"));
 for (;;) {
