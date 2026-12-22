@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cliptomaniac</title>
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="ventana">
+  <header id="marco" data-tauri-drag-region>
+    <img src="icono.svg" alt=""><span>Cliptomaniac</span>
+    <button id="minimizar" aria-label="Minimizar" title="Minimizar">&#xE921;</button>
+    <button id="maximizar" aria-label="Maximizar" title="Maximizar">&#xE922;</button>
+    <button id="cerrar" aria-label="Cerrar" title="Cerrar: sigue junto al reloj">&#xE8BB;</button>
+  </header>
+  <aside id="lateral">
+    <nav id="navPrincipal" aria-label="Secciones">
+      <button class="nav" data-vista="descargas" data-i="bajar"><span>Descargas</span><span class="cuenta" id="cuentaCurso"></span></button>
+      <button class="nav" data-vista="terminadas" data-i="hecho"><span>Terminadas</span><span class="cuenta" id="cuentaListas"></span></button>
+      <button class="nav" data-vista="opciones" data-i="ajustes"><span>Opciones</span><span class="cuenta" id="cuentaOpciones"></span></button>
+      <h2>Carpetas</h2>
+      <button class="nav" data-carpeta="video" data-i="video"><span>Vídeos</span></button>
+      <button class="nav" data-carpeta="audio" data-i="musica"><span>Música</span></button>
+    </nav>
+    <nav id="navOpciones" aria-label="Categorías de opciones" hidden style="display: contents">
+      <label class="buscar" data-i="buscar" data-lado="18"><input id="buscar" type="search" placeholder="Buscar una opción" aria-label="Buscar una opción" spellcheck="false"></label>
+      <div id="categorias"></div>
+    </nav>
+    <div class="hueco" data-tauri-drag-region></div>
+    <div class="tarjeta" id="tarjetaVersion">
+      <b id="version">Abriendo yt-dlp…</b><br>
+      <button class="texto" id="actualizar">Buscar actualización</button><br>
+      <button class="texto" id="cambiarYt">Cambiar su carpeta</button>
+      <label>Tema <select id="tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+    </div>
+    <button class="nav" id="volver" data-i="volver" hidden><span>Volver a Descargas</span></button>
+  </aside>
+
+  <main id="contenido">
+    <section class="vista" id="descargas">
+      <header data-tauri-drag-region><h1 data-tauri-drag-region>Descargas</h1><p id="pistaAtajo"></p></header>
+      <form class="barra" id="barra">
+        <span data-i="enlace" style="display: flex; color: var(--suave)"></span>
+        <input id="enlace" placeholder="Pega un enlace" aria-label="Enlace" spellcheck="false" autocomplete="off">
+        <div class="segmentos" role="group" aria-label="Qué descargar" id="tipoRapido">
+          <button type="button" data-tipo="video">Vídeo</button><button type="button" data-tipo="audio">Audio</button>
+        </div>
+        <select id="calidadRapida" aria-label="Calidad"></select>
+        <button type="button" class="redondo" id="detalles" data-i="ajustes" aria-label="Elegir detalles" title="Elegir calidad, subtítulos o un fragmento"></button>
+        <button class="pildora azul" id="bajar">Descargar</button>
+      </form>
+      <div class="aviso" id="aviso" role="alert" hidden></div>
+      <div class="fichas" id="fichas" hidden></div>
+      <div id="bloqueCurso"><h2>En curso</h2><div id="curso"></div></div>
+      <div id="bloqueHoy"><h2>Terminadas hoy</h2><div class="rejilla" id="hoy"></div></div>
+      <div class="vacio" id="vacio" data-i="bajar" data-lado="44">Pega el enlace de un vídeo, una canción o una lista. Funciona con YouTube y cientos de sitios más.</div>
+    </section>
+
+    <section class="vista" id="terminadas" hidden>
+      <header data-tauri-drag-region><h1 data-tauri-drag-region>Terminadas</h1><button class="texto" id="vaciar" title="Los archivos no se borran">Vaciar la lista</button></header>
+      <div class="rejilla" id="listas"></div>
+      <div class="vacio" id="vacioListas" data-i="hecho" data-lado="44">Aquí aparecerá todo lo que descargues.</div>
+    </section>
+
+    <section class="vista" id="opciones" hidden>
+      <header data-tauri-drag-region style="display: block"><h1 id="tituloOpciones" data-tauri-drag-region></h1><p id="textoOpciones" data-tauri-drag-region></p></header>
+      <div id="listaOpciones"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="hoja" aria-label="Nueva descarga"></dialog>
+<dialog id="dialogoRegistro" aria-labelledby="tituloRegistro">
+  <header><h2 id="tituloRegistro"></h2><button class="redondo" id="cerrarRegistro" aria-label="Cerrar" data-i="cerrar"></button></header>
+  <pre id="textoRegistro" tabindex="0"></pre>
+</dialog>
+</body>
+</html>

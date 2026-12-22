@@ -1,0 +1,254 @@
+#![windows_subsystem = "windows"]
+mod motor;
+
+use motor::{Centro, Encargo};
+use serde_json::{json, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::SystemTime,
+};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    webview::PageLoadEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent,
+};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+const ATAJO: &str = "ctrl+alt+d";
+
+/// Ayuda y versión de yt-dlp, válidas mientras no cambie el programa.
+#[derive(Default)]
+struct Ayuda(Mutex<Option<(SystemTime, Value)>>);
+
+/// Archivo con la carpeta de yt-dlp. Lo escriben el instalador y `preguntar_yt`.
+struct Ajuste(PathBuf);
+
+/// Pide la carpeta de yt-dlp y la recuerda. Devuelve false si se cancela.
+fn preguntar_yt(dialogo: rfd::FileDialog, ajuste: &Path) -> Result<bool, String> {
+    let Some(d) = dialogo.set_title("Elige la carpeta donde está yt-dlp.exe").pick_folder() else { return Ok(false) };
+    if !d.join("yt-dlp.exe").is_file() {
+        return Err(format!("En {} no está yt-dlp.exe", d.display()));
+    }
+    ajuste.parent().map_or(Ok(()), fs::create_dir_all).and_then(|_| fs::write(ajuste, format!("\u{feff}{}", d.display()))) // con marca UTF-8, para que el instalador lea bien las tildes
+        .map_err(|e| format!("No se pudo guardar la carpeta: {e}"))?;
+    Ok(motor::localizar_yt(ajuste))
+}
+
+fn mostrar(app: &AppHandle) {
+    if let Some(v) = app.get_webview_window("main") {
+        let _ = v.show();
+        let _ = v.unminimize();
+        let _ = v.set_focus();
+    }
+}
+
+fn alternar_capsula(app: &AppHandle) {
+    let Some(v) = app.get_webview_window("capsula") else { return };
+    if v.is_visible().unwrap_or(false) {
+        let _ = v.hide();
+        return;
+    }
+    // En la pantalla donde está el ratón, centrada y algo por debajo del borde
+    let raton = app.cursor_position().unwrap_or_default();
+    if let Ok(Some(m)) = app.monitor_from_point(raton.x, raton.y) {
+        let ancho = v.outer_size().map_or(760, |s| s.width) as i32;
+        let (p, s) = (m.position(), m.size());
+        let _ = v.set_position(PhysicalPosition::new(p.x + (s.width as i32 - ancho) / 2, p.y + s.height as i32 / 7));
+    }
+    let _ = v.show();
+    let _ = v.set_focus();
+    let _ = v.emit_to("capsula", "abierta", ());
+}
+
+fn salida(args: &[&str]) -> String {
+    let r = motor::yt().args(args).env("COLUMNS", "5000").output(); // sin cortes de línea en la ayuda
+    r.map(|s| String::from_utf8_lossy(&s.stdout).into_owned()).unwrap_or_default()
+}
+
+#[tauri::command(async)]
+fn opciones(app: AppHandle, ayuda: State<Ayuda>) -> Result<Value, String> {
+    let fecha = motor::ruta_yt().metadata().and_then(|m| m.modified()).map_err(|_| "No encuentro yt-dlp.exe")?;
+    let mut guardada = ayuda.0.lock().unwrap();
+    if let Some((f, v)) = &*guardada {
+        if *f == fecha {
+            return Ok(v.clone());
+        }
+    }
+    let version = std::thread::spawn(|| salida(&["--version"]));
+    let texto = salida(&["--ignore-config", "--help"]);
+    let dir = |d: tauri::Result<std::path::PathBuf>| d.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let v = json!({
+        "version": version.join().unwrap_or_default().trim(), "ayuda": texto,
+        "video": dir(app.path().video_dir()), "audio": dir(app.path().audio_dir()),
+        "ffmpeg": motor::hay_ffmpeg(),
+        "atajo": app.global_shortcut().is_registered(ATAJO),
+    });
+    *guardada = Some((fecha, v.clone()));
+    Ok(v)
+}
+
+#[tauri::command(async)]
+fn cambiar_yt(ventana: WebviewWindow, ajuste: State<Ajuste>, ayuda: State<Ayuda>) -> Result<bool, String> {
+    let cambiada = preguntar_yt(rfd::FileDialog::new().set_parent(&ventana), &ajuste.0)?;
+    if cambiada {
+        *ayuda.0.lock().unwrap() = None;
+    }
+    Ok(cambiada)
+}
+
+#[tauri::command(async)]
+fn actualizar() -> String {
+    let s = salida(&["--update"]);
+    s.lines().last().unwrap_or("No se pudo buscar la actualización").to_string()
+}
+
+#[tauri::command(async)]
+fn analizar(url: String, args: Vec<String>) -> Result<Value, String> {
+    motor::analizar(&url, &args)
+}
+
+#[tauri::command(async)]
+fn descargar(app: AppHandle, encargo: Encargo) -> u64 {
+    motor::anadir(&app, encargo)
+}
+
+#[tauri::command(async)]
+fn estado(app: AppHandle) -> Vec<Value> {
+    motor::resumen(&app)
+}
+
+#[tauri::command(async)]
+fn registro(app: AppHandle, id: u64) -> String {
+    motor::registro(&app, id)
+}
+
+#[tauri::command(async)]
+fn accion(app: AppHandle, id: u64, que: String) -> Result<(), String> {
+    motor::accion(&app, id, &que)
+}
+
+#[tauri::command(async)]
+fn vaciar(app: AppHandle) {
+    motor::vaciar_terminadas(&app)
+}
+
+#[tauri::command(async)]
+fn elegir(ventana: WebviewWindow, tipo: String) -> Option<String> {
+    let d = rfd::FileDialog::new().set_parent(&ventana);
+    match tipo.as_str() {
+        "carpeta" => d.pick_folder(),
+        "guardar" => d.save_file(),
+        _ => d.pick_file(),
+    }
+    .map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command(async)]
+fn abrir_carpeta(ruta: String) -> Result<(), String> {
+    if !Path::new(&ruta).is_dir() {
+        return Err(format!("La carpeta {ruta} no existe"));
+    }
+    tauri_plugin_opener::open_path(ruta, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn altura(ventana: WebviewWindow, alto: f64) {
+    if ventana.label() == "capsula" {
+        let _ = ventana.set_size(LogicalSize::new(760.0, alto.clamp(100.0, 900.0)));
+    }
+}
+
+#[tauri::command]
+fn abrir_principal(app: AppHandle) {
+    if let Some(c) = app.get_webview_window("capsula") {
+        let _ = c.hide();
+    }
+    mostrar(&app);
+}
+
+fn main() {
+    let contexto = tauri::generate_context!();
+    let datos = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(&contexto.config().identifier);
+    let ajuste = datos.join("carpeta-yt-dlp.txt");
+    let mut problema = "No encuentro yt-dlp.exe".to_string();
+    while !motor::localizar_yt(&ajuste) {
+        let seguir = rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("Cliptomaniac")
+            .set_description(format!("{problema}.\n\nPulsa Aceptar para elegir la carpeta donde lo tienes. Si aún no lo tienes, descárgalo de github.com/yt-dlp/yt-dlp"))
+            .set_buttons(rfd::MessageButtons::OkCancel)
+            .show();
+        if seguir != rfd::MessageDialogResult::Ok {
+            return;
+        }
+        if let Err(e) = preguntar_yt(rfd::FileDialog::new(), &ajuste) {
+            problema = e;
+        }
+    }
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| mostrar(app)))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, e| {
+                    if e.state() == ShortcutState::Pressed {
+                        alternar_capsula(app);
+                    }
+                })
+                .build(),
+        )
+        .manage(Centro::default())
+        .manage(Ayuda::default())
+        .manage(Ajuste(ajuste))
+        .setup(|app| {
+            motor::cargar(app.handle());
+            // Si otro programa ya usa el atajo, la cápsula sigue disponible en el icono junto al reloj
+            let _ = app.global_shortcut().register(ATAJO);
+            let menu = Menu::with_items(app, &[
+                &MenuItem::with_id(app, "abrir", "Abrir Cliptomaniac", true, None::<&str>)?,
+                &MenuItem::with_id(app, "capsula", "Descarga rápida (Ctrl+Alt+D)", true, None::<&str>)?,
+                &MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?,
+            ])?;
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("Cliptomaniac")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id.as_ref() {
+                    "abrir" => mostrar(app),
+                    "capsula" => alternar_capsula(app),
+                    _ => {
+                        motor::pausar_todo(app);
+                        app.exit(0);
+                    }
+                })
+                .on_tray_icon_event(|icono, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        mostrar(icono.app_handle());
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        .on_page_load(|v, p| {
+            // Se muestra ya pintada, sin destello blanco
+            if v.label() == "main" && p.event() == PageLoadEvent::Finished {
+                let _ = v.window().show();
+            }
+        })
+        .on_window_event(|v, e| match e {
+            // Cerrar la ventana la guarda junto al reloj: las descargas y el atajo siguen
+            WindowEvent::CloseRequested { api, .. } => {
+                api.prevent_close();
+                let _ = v.hide();
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+        ])
+        .run(contexto)
+        .expect("no se pudo abrir la ventana");
+}
