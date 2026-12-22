@@ -46,3 +46,7 @@ Está hecho con [Tauri](https://tauri.app). La interfaz es HTML, CSS y JavaScrip
 ## Aviso
 
 Este proyecto no pertenece a yt-dlp ni a los sitios de los que descarga. Descarga solo contenido que tengas derecho a guardar.
+
+## Licencia
+
+[MIT](LICENSE).
