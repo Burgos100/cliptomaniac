@@ -79,7 +79,7 @@ Exigir (Visible) 'y la barra ya no se va sola'
 Pulsar 'Cerrar'
 Exigir (Esperar { -not (Visible) } 3) 'Cerrar la oculta'
 Start-Sleep 1
-Exigir ([Api.Win]::GetForegroundWindow() -eq $delante) 'y vuelve a la ventana de antes'
+Exigir ([Api.Win]::GetForegroundWindow() -eq $delante) "y vuelve a la ventana de antes. Delante: $((Get-Process | Where-Object MainWindowHandle -eq ([Api.Win]::GetForegroundWindow())).Name)"
 Set-Clipboard 'https://www.youtube.com/watch?v=jNQXAC9IVRw'
 Exigir (Esperar { (Visible) -and (Leer (Capsula)) -contains 'No avisar más' } 8) 'vuelve a avisar'
 Pulsar 'No avisar más'

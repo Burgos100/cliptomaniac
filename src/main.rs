@@ -52,11 +52,12 @@ fn mostrar(app: &AppHandle) {
 #[link(name = "user32")]
 extern "system" {
     fn ShowWindow(ventana: *mut c_void, como: i32) -> i32;
+    fn SetWindowPos(ventana: *mut c_void, tras: *mut c_void, x: i32, y: i32, ancho: i32, alto: i32, marcas: u32) -> i32;
     fn GetForegroundWindow() -> *mut c_void;
     fn SetForegroundWindow(ventana: *mut c_void) -> i32;
 }
-const SW_HIDE: i32 = 0;
 const SW_SHOWNOACTIVATE: i32 = 4;
+const OCULTAR_SIN_ACTIVAR: u32 = 0x97; // SWP_HIDEWINDOW | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
 
 /// Ventana en la que estaba la persona al abrirse la cápsula.
 static ANTERIOR: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
@@ -65,22 +66,19 @@ fn delante(v: &WebviewWindow) -> bool {
     v.hwnd().is_ok_and(|h| h.0 == unsafe { GetForegroundWindow() })
 }
 
-/// Tauri siempre da el foco al mostrar una ventana, y un aviso no debe interrumpir a quien escribe.
-fn mostrar_nativo(v: &WebviewWindow, como: i32) {
-    if let Ok(h) = v.hwnd() {
-        unsafe { ShowWindow(h.0, como) };
-    }
-}
-
+/// Oculta la cápsula y devuelve a la ventana de antes. SW_HIDE no sirve: activa la ventana principal, y
+/// Tauri no oculta lo que no ha mostrado él.
 fn ocultar_capsula(app: &AppHandle) {
-    if let Some(v) = app.get_webview_window("capsula") {
-        if delante(&v) {
-            // Sin esto, Windows trae delante la ventana principal en vez de la que se estaba usando
-            unsafe { SetForegroundWindow(ANTERIOR.load(Ordering::Relaxed)) };
+    let Some(v) = app.get_webview_window("capsula") else { return };
+    let Ok(h) = v.hwnd() else { return };
+    unsafe {
+        let estaba = GetForegroundWindow() == h.0;
+        SetWindowPos(h.0, std::ptr::null_mut(), 0, 0, 0, 0, OCULTAR_SIN_ACTIVAR);
+        if estaba {
+            SetForegroundWindow(ANTERIOR.load(Ordering::Relaxed));
         }
-        let _ = v.hide();
-        mostrar_nativo(&v, SW_HIDE); // Tauri no oculta lo que no ha mostrado él
     }
+    let _ = v.hide();
 }
 
 fn alternar_capsula(app: &AppHandle) {
@@ -108,7 +106,10 @@ fn abrir_capsula(app: &AppHandle, enlace: Option<Enlace>) {
         let _ = v.set_position(PhysicalPosition::new(p.x + (s.width as i32 - ancho) / 2, p.y + s.height as i32 / 7));
     }
     if aviso {
-        mostrar_nativo(&v, SW_SHOWNOACTIVATE);
+        // Tauri siempre da el foco al mostrar una ventana, y un aviso no debe interrumpir a quien escribe
+        if let Ok(h) = v.hwnd() {
+            unsafe { ShowWindow(h.0, SW_SHOWNOACTIVATE) };
+        }
     } else {
         let _ = v.show();
         let _ = v.set_focus();
