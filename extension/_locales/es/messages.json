@@ -1,0 +1,23 @@
+{
+  "descripcion": {
+    "message": "Envía el vídeo que estás viendo a la app Cliptomaniac para Windows."
+  },
+  "descargar": {
+    "message": "Descargar con Cliptomaniac"
+  },
+  "appTitulo": {
+    "message": "No encuentro la app Cliptomaniac"
+  },
+  "appTexto": {
+    "message": "Instala la versión 1.2 o posterior y vuelve a pulsar el botón."
+  },
+  "appEnlace": {
+    "message": "Descargar Cliptomaniac"
+  },
+  "paginaTitulo": {
+    "message": "Esta página no se puede enviar"
+  },
+  "paginaTexto": {
+    "message": "Abre la página de un vídeo y vuelve a pulsar el botón."
+  }
+}

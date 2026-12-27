@@ -1,3 +1,5 @@
+import { T } from "./comun.js";
+
 // Las opciones salen de la propia ayuda de yt-dlp, así no falta ninguna y siguen al día al actualizarlo.
 
 export function leerAyuda(texto, etiquetas) {
@@ -14,7 +16,7 @@ export function leerAyuda(texto, etiquetas) {
     const [, flag, valores = "", ayuda = ""] = m;
     // Una opción nueva de yt-dlp, aún sin traducir, aparece con su nombre original
     const [nombre, pista = ""] = etiquetas.opciones[flag] || [flag];
-    secciones.at(-1).opciones.push({ flag, valores: valores.split(" ").filter(Boolean), ayuda, nombre, pista,
+    secciones.at(-1).opciones.push({ flag, valores: valores.split(" ").filter(Boolean), ayuda, nombre: T(nombre), pista: T(pista),
       sugerencias: etiquetas.sugerencias[flag] || [],
       repetible: ayuda.includes("multiple times") || ["--paths", "--output", "--parse-metadata"].includes(flag) });
   }
@@ -33,23 +35,23 @@ export function leerAyuda(texto, etiquetas) {
 
 // [nombre, icono, texto, secciones de yt-dlp, opciones que se ven primero]
 const CATEGORIAS = [
-  ["Formato y calidad", "video", "Qué versión del vídeo se elige cuando hay varias.", ["Video Format Options"],
+  [T("Formato y calidad"), "video", T("Qué versión del vídeo se elige cuando hay varias."), ["Video Format Options"],
     ["--format", "--format-sort", "--merge-output-format", "--prefer-free-formats", "--check-formats", "--list-formats"]],
-  ["Subtítulos", "texto", "Qué subtítulos se descargan. Para meterlos en el vídeo, mira Conversión y edición.", ["Subtitle Options"], []],
-  ["Archivos y carpetas", "carpeta", "Dónde se guardan las descargas y cómo se llaman.", ["Filesystem Options"],
+  [T("Subtítulos"), "texto", T("Qué subtítulos se descargan. Para meterlos en el vídeo, mira Conversión y edición."), ["Subtitle Options"], []],
+  [T("Archivos y carpetas"), "carpeta", T("Dónde se guardan las descargas y cómo se llaman."), ["Filesystem Options"],
     ["--output", "--download-archive", "--restrict-filenames", "--no-overwrites", "--force-overwrites", "--continue", "--write-description"]],
-  ["Conversión y edición", "tijera", "Lo que se hace con el archivo al terminar.", ["Post-Processing Options"],
+  [T("Conversión y edición"), "tijera", T("Lo que se hace con el archivo al terminar."), ["Post-Processing Options"],
     ["--embed-subs", "--embed-thumbnail", "--embed-metadata", "--embed-chapters", "--split-chapters", "--remux-video", "--recode-video", "--audio-quality"]],
-  ["Velocidad y reintentos", "velocidad", "Cuánto corre cada descarga y cuándo reintenta.", ["Download Options"],
+  [T("Velocidad y reintentos"), "velocidad", T("Cuánto corre cada descarga y cuándo reintenta."), ["Download Options"],
     ["--concurrent-fragments", "--limit-rate", "--retries", "--download-sections", "--playlist-random"]],
-  ["Quitar patrocinios", "escudo", "Con SponsorBlock, solo en YouTube.", ["SponsorBlock Options"], []],
-  ["Listas y filtros", "lista", "Qué vídeos se bajan de una lista o un canal.", ["Video Selection"],
+  [T("Quitar patrocinios"), "escudo", T("Con SponsorBlock, solo en YouTube."), ["SponsorBlock Options"], []],
+  [T("Listas y filtros"), "lista", T("Qué vídeos se bajan de una lista o un canal."), ["Video Selection"],
     ["--playlist-items", "--dateafter", "--datebefore", "--max-filesize", "--download-archive", "--break-on-existing", "--match-filters", "--max-downloads"]],
-  ["Cuentas", "llave", "Para vídeos privados o con edad restringida.", ["Authentication Options"],
+  [T("Cuentas"), "llave", T("Para vídeos privados o con edad restringida."), ["Authentication Options"],
     ["--cookies-from-browser", "--cookies", "--username", "--password", "--video-password", "--twofactor"]],
-  ["Red y país", "red", "Cómo se conecta la app a los sitios.", ["Network Options", "Geo-restriction"], []],
-  ["Miniaturas y accesos", "foto", "Archivos pequeños que se guardan junto al vídeo.", ["Thumbnail Options", "Internet Shortcut Options"], []],
-  ["Avanzado", "ajustes", "Diagnóstico, complementos y ajustes por sitio.", [],
+  [T("Red y país"), "red", T("Cómo se conecta la app a los sitios."), ["Network Options", "Geo-restriction"], []],
+  [T("Miniaturas y accesos"), "foto", T("Archivos pequeños que se guardan junto al vídeo."), ["Thumbnail Options", "Internet Shortcut Options"], []],
+  [T("Avanzado"), "ajustes", T("Diagnóstico, complementos y ajustes por sitio."), [],
     ["--simulate", "--skip-download", "--verbose", "--live-from-start", "--mark-watched", "--preset-alias", "--js-runtimes", "--rm-cache-dir", "--list-extractors"]],
 ];
 

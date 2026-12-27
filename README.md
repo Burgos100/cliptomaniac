@@ -1,70 +1,76 @@
 # Cliptomaniac
 
-*Clip* + *kleptomaniac*: para quien no puede evitar llevarse los clips. Es una app de escritorio para Windows que pone ventana a [yt-dlp](https://github.com/yt-dlp/yt-dlp). Pegas un enlace, eliges la calidad y descargas, sin escribir comandos.
+[Español](README.es.md)
 
-![Ventana principal](docs/principal-claro.png)
+*Clip* + *kleptomaniac*: for people who can't help taking the clips home. It's a Windows desktop app that puts a window on [yt-dlp](https://github.com/yt-dlp/yt-dlp). Paste a link, choose the quality and download, without typing commands.
 
-## Qué hace
+![Main window](docs/en/principal-claro.png)
 
-- Descarga vídeo o solo audio, con el tamaño real de cada calidad antes de empezar.
-- Recorta un fragmento sin bajar el vídeo entero.
-- Añade subtítulos en español, carátula y datos, y quita patrocinios.
-- Baja listas de reproducción, enteras o solo los vídeos que marques.
-- Acepta varios enlaces de una vez. Puedes pausar las descargas y seguir otro día.
-- Avisa con una notificación de Windows cuando termina cada descarga.
-- Reúne todas las opciones de yt-dlp por categorías, con buscador y en español.
-- Abre una barra rápida con **Ctrl+Alt+D** desde cualquier programa.
-- Avisa cuando copias el enlace de un vídeo, para descargarlo con un clic. Se puede desactivar.
-- Recibe vídeos desde el navegador con su extensión.
-- Tiene tema claro, oscuro o el de Windows.
+## What it does
 
-![Ficha de una descarga](docs/ficha-oscuro.png)
-![Barra rápida](docs/capsula-oscuro.png)
+- Downloads video or just the audio, showing the real size of each quality before you start.
+- Cuts out a clip without downloading the whole video.
+- Adds subtitles, cover art and details, and removes sponsors.
+- Downloads playlists, whole or only the videos you tick.
+- Takes several links at once. You can pause downloads and carry on another day.
+- Tells you when you already have a video, and offers to open it.
+- Keeps your favourite settings as profiles, one click away.
+- Can start the queue at a set time and shut down the PC when it's done, with a minute to cancel.
+- When something fails, a button takes you to the setting that fixes it.
+- Shows a Windows notification when each download finishes.
+- Brings together every yt-dlp option by category, with search.
+- Opens a quick bar with **Ctrl+Alt+D** from any program.
+- Notices when you copy a video link, so you can download it with one click. You can turn this off.
+- Receives videos from the browser with its extension.
+- Speaks English and Spanish, with a light, dark or Windows theme.
 
-## Instalar
+![Download details](docs/en/ficha-oscuro.png)
+![Quick bar](docs/en/capsula-oscuro.png)
 
-1. Descarga el instalador de la [última versión](https://github.com/Burgos100/cliptomaniac/releases/latest) y ábrelo.
-2. Si ya tienes yt-dlp, elige su carpeta. Si no, marca la casilla y el instalador descarga lo necesario de sus páginas oficiales: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) para crear MP3 y unir vídeo y audio, y [Deno](https://github.com/denoland/deno) para YouTube.
+## Install
 
-Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva de ella o de yt-dlp. Si la hay, **Actualizaciones** lo indica y la instala con un botón.
+1. Download the installer of the [latest version](https://github.com/Burgos100/cliptomaniac/releases/latest) and open it.
+2. If you already have yt-dlp, choose its folder. If not, tick the box and the installer downloads what's needed from the official pages: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) to create MP3s and join video and audio, and [Deno](https://github.com/denoland/deno) for YouTube.
 
-El instalador no está firmado, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
+When it opens and once a day, the app asks GitHub whether there is a new version of itself or of yt-dlp. If there is, **Updates** says so and installs it with one button.
 
-Requisitos: Windows 10 (1809) u 11 de 64 bits, con WebView2 (Windows 11 ya lo trae).
+The installer isn't signed, so Windows may show an "unknown publisher" warning. GitHub builds every installer from this code; you can see the process in the Actions tab.
 
-## Extensión para el navegador
+Requirements: 64-bit Windows 10 (1809) or 11, with WebView2 (Windows 11 includes it).
 
-Sirve para Chrome, Edge, Brave y Vivaldi. Se instala desde la app, en **Ajustes**, **Extensión para el navegador**:
+## Browser extension
 
-1. Abre `chrome://extensions` y activa el modo de desarrollador.
-2. En la app, pulsa **Mostrar la carpeta** y arrastra la carpeta `extension` a esa página.
+It works with Chrome, Edge, Brave and Vivaldi. Install it from the app, in **Settings**, **Browser extension**:
 
-Lee [qué datos usa](PRIVACIDAD.md).
+1. Open `chrome://extensions` and turn on developer mode.
+2. In the app, click **Show the folder** and drag the `extension` folder onto that page.
 
-Pulsa su icono para enviar la página que estás viendo, o haz clic derecho en un enlace y elige **Descargar con Cliptomaniac**. Solo lee la dirección de la pestaña cuando la usas, y se la pasa directamente a la app.
+Read [what data it uses](PRIVACY.md).
 
-## Enlaces copiados
+Click its icon to send the page you're watching, or right-click a link and choose **Download with Cliptomaniac**. It only reads the tab's address when you use it, and passes it straight to the app.
 
-Con **Avisar al copiar** activado, la app mira el texto que copias para reconocer enlaces de YouTube, TikTok, Instagram y otros sitios de vídeo. Lo comprueba en tu PC, no lo guarda, y no se conecta al sitio hasta que pulsas **Elegir calidad**.
+## Copied links
 
-## Compilar
+With **Notice copied links** turned on, the app looks at the text you copy to recognise links from YouTube, TikTok, Instagram and other video sites. It checks on your PC, doesn't store the text, and doesn't connect to the site until you click **Choose quality**.
 
-Con [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio:
+## Build
+
+With [Rust](https://rustup.rs) and the Visual Studio C++ tools:
 
 ```powershell
 cargo build --release
 cargo test --release
-node prueba.mjs "C:\carpeta\yt-dlp.exe"
+node prueba.mjs "C:\folder\yt-dlp.exe"
 ```
 
-El programa queda en `target\release`. `prueba.mjs` comprueba que todas las opciones de tu yt-dlp aparecen en la interfaz. El instalador se crea con [Inno Setup](https://jrsoftware.org/isinfo.php) e `instalador.iss`.
+The program ends up in `target\release`. `prueba.mjs` checks that every option of your yt-dlp appears in the interface and that every text is translated. The installer is created with [Inno Setup](https://jrsoftware.org/isinfo.php) and `instalador.iss`.
 
-Está hecho con [Tauri](https://tauri.app). La interfaz es HTML, CSS y JavaScript sin dependencias, en `ui/`; el motor de descargas está en `src/motor.rs`.
+It's made with [Tauri](https://tauri.app). The interface is HTML, CSS and JavaScript with no dependencies, in `ui/`; the download engine is in `src/motor.rs`. The code is written in Spanish; English texts are in `ui/ingles.js`.
 
-## Aviso
+## Notice
 
-Este proyecto no pertenece a yt-dlp ni a los sitios de los que descarga. Descarga solo contenido que tengas derecho a guardar.
+This project is not affiliated with yt-dlp or with the sites it downloads from. Only download content you have the right to keep.
 
-## Licencia
+## License
 
 [MIT](LICENSE).

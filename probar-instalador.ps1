@@ -72,7 +72,20 @@ function Foto($nombre) {
   [Drawing.Graphics]::FromImage($b).CopyFromScreen($z.Location, [Drawing.Point]::Empty, $z.Size)
   $b.Save("$fotos\$nombre.png")
 }
-Exigir (Esperar { (Textos) -match '^Actualizaciones' } 60) 'la app se abre'
+# El Windows de GitHub está en inglés: la app se abre en inglés y aquí se pasa a español para el resto
+Exigir (Esperar { (Textos) -match '^Updates' } 60) "la app se abre en el idioma de Windows: $((Textos) -join ' | ')"
+Exigir (Esperar { (Capsula) -eq [IntPtr]::Zero -and [Api.Win]::FindWindow([NullString]::Value, 'Quick download') -ne [IntPtr]::Zero } 10) 'la barra rápida también'
+Foto 'ingles'
+Invocar '^Settings$'
+Foto 'ingles-ajustes'
+[void][Api.Win]::SetForegroundWindow($app.MainWindowHandle)
+(Partes | Where-Object { $_.Current.Name -eq 'Language' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::ComboBox } | Select-Object -First 1).SetFocus()
+Start-Sleep 1
+[Windows.Forms.SendKeys]::SendWait('E')
+Exigir (Esperar { (Textos) -match '^Volver a Descargas' } 10) "cambia a español: $((Textos) -join ' | ')"
+Exigir (Esperar { (Capsula) -ne [IntPtr]::Zero } 10) 'y la barra rápida también'
+Invocar '^Volver a Descargas'
+Exigir (Esperar { (Textos) -match '^Actualizaciones' } 10) 'enseña las descargas'
 Foto 'descargas'
 Invocar '^Actualizaciones'
 Exigir (Esperar { (Textos) -match '^Disponible la 20' } 60) "ve que yt-dlp es antiguo: $((Textos) -join ' | ')"
@@ -134,7 +147,8 @@ $web = New-Item -ItemType Directory -Force "$env:TEMP\web"
 $servidor = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', "`"$web`"" -PassThru -WindowStyle Hidden
 Exigir (Esperar { Test-Connection 127.0.0.1 -TcpPort 8123 -Quiet } 20) 'hay un vídeo que descargar'
 $partes = Partes
-($partes | Where-Object { $_.Current.Name -eq 'Enlaces' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('http://127.0.0.1:8123/Prueba.mp4')
+function Pegar($enlace) { (Partes | Where-Object { $_.Current.Name -eq 'Enlaces' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($enlace) }
+Pegar 'http://127.0.0.1:8123/Prueba.mp4'
 ($partes | Where-Object { $_.Current.Name -eq 'Descargar' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 [void][Api.Win]::SetForegroundWindow($delante)
 # PowerShell 7 no lee las API de WinRT; el 5.1 sí
@@ -152,6 +166,30 @@ if ($boton) {
   $boton.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
   Exigir (Esperar { (New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.LocationURL -like '*Videos*' } } 10) 'el botón del aviso abre la carpeta'
 } else { 'sin comprobar: este Windows no enseña el aviso en pantalla, así que no se pulsa su botón' }
+
+# Enlace repetido, cola programada y apagado: la cuenta atrás se cancela siempre, para no apagar esta máquina
+Pegar 'http://127.0.0.1:8123/Prueba.mp4'
+Exigir (Esperar { (Textos) -match '^Ya lo tienes: Prueba' } 5) "avisa de que ya lo tienes: $((Textos) -join ' | ')"
+Exigir ((Textos) -contains 'Descargar otra vez') 'y ofrece descargarlo otra vez'
+Foto 'repetido'
+Invocar '^Programar$'
+Invocar '^Apagar el PC al acabar'
+Foto 'programar'
+Invocar '^Guardar$'
+Exigir (Esperar { (Textos) -match '^La cola empezará a las 3:00.*se apagará el PC' } 5) "programa la cola: $((Textos) -join ' | ')"
+$antes = (Get-Item "$([Environment]::GetFolderPath('MyVideos'))\Prueba*.mp4").LastWriteTime
+$creado = (Get-Item "$([Environment]::GetFolderPath('MyVideos'))\Prueba*.mp4").CreationTime
+Invocar '^Descargar otra vez$'
+Start-Sleep 4
+Exigir ((Textos) -contains 'En cola') "la descarga espera su hora: $((Textos) -join ' | ')"
+Foto 'programado'
+Invocar '^Empezar ya$'
+Exigir (Esperar { (Textos) -match '^El PC se apagará en \d+ s' } 40) "al acabar empieza la cuenta atrás: $((Textos) -join ' | ')"
+Foto 'apagado'
+Invocar '^No apagar$'
+Exigir (Esperar { -not ((Textos) -match 'se apagará') } 5) 'No apagar lo cancela'
+$ahora = Get-Item "$([Environment]::GetFolderPath('MyVideos'))\Prueba*.mp4"
+Exigir (@($ahora).Count -eq 1 -and ($ahora.LastWriteTime -ne $antes -or $ahora.CreationTime -ne $creado)) 'descargar otra vez sustituye el archivo'
 Stop-Process $servidor.Id
 Stop-Process $bloc.Id -ErrorAction SilentlyContinue
 

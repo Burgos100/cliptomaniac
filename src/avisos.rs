@@ -1,5 +1,5 @@
 //! Avisos de Windows al terminar una descarga. El instalador registra el nombre y el icono con los que salen.
-use crate::motor;
+use crate::{idioma::tr, motor};
 use tauri::{AppHandle, Manager};
 use windows::{
     core::{Interface, HSTRING},
@@ -15,9 +15,9 @@ fn escapar(t: &str) -> String {
 
 fn plantilla(titulo: &str, texto: &str, con_archivo: bool) -> String {
     let botones = if con_archivo {
-        r#"<actions><action content="Abrir" arguments="abrir"/><action content="Ver en la carpeta" arguments="carpeta"/></actions>"#
+        format!(r#"<actions><action content="{}" arguments="abrir"/><action content="{}" arguments="carpeta"/></actions>"#, tr("Abrir", "Open"), tr("Ver en la carpeta", "Show in folder"))
     } else {
-        ""
+        String::new()
     };
     format!(
         r#"<toast launch="{}"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{botones}</toast>"#,
@@ -40,7 +40,7 @@ fn enviar(app: &AppHandle, id: u64, xml: &str) -> windows::core::Result<()> {
     let copia = app.clone();
     aviso.Activated(&TypedEventHandler::new(move |_, e: windows::core::Ref<windows::core::IInspectable>| {
         let que = e.ok()?.cast::<ToastActivatedEventArgs>()?.Arguments()?.to_string();
-        if que == "app" || motor::accion(&copia, id, &que).is_err() {
+        if que == "app" || motor::accion(&copia, id, &que, None).is_err() {
             crate::mostrar(&copia);
         }
         Ok(())

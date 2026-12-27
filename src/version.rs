@@ -1,5 +1,5 @@
 //! Actualización de la propia app, y aviso de la de yt-dlp, desde las versiones publicadas en GitHub.
-use crate::motor;
+use crate::{idioma::tr, motor};
 use serde_json::Value;
 use std::{os::windows::process::CommandExt, path::PathBuf, process::Command};
 use tauri::AppHandle;
@@ -25,15 +25,15 @@ fn mas_nueva(publicada: &str, actual: &str) -> bool {
 #[tauri::command(async)]
 pub fn buscar_version(que: String, actual: String) -> Result<Option<String>, String> {
     let repo = if que == "yt" { "yt-dlp/yt-dlp" } else { REPO };
-    let v: Value = curl(&[&format!("https://api.github.com/repos/{repo}/releases/latest")]).and_then(|r| serde_json::from_slice(&r).ok()).ok_or("GitHub no responde")?;
-    let publicada = v["tag_name"].as_str().ok_or("GitHub no responde")?.trim_start_matches('v');
+    let v: Value = curl(&[&format!("https://api.github.com/repos/{repo}/releases/latest")]).and_then(|r| serde_json::from_slice(&r).ok()).ok_or(tr("GitHub no responde", "GitHub isn't responding"))?;
+    let publicada = v["tag_name"].as_str().ok_or(tr("GitHub no responde", "GitHub isn't responding"))?.trim_start_matches('v');
     Ok(mas_nueva(publicada, &actual).then(|| publicada.to_string()))
 }
 
 // shortcut: se fía de HTTPS y de la cuenta de GitHub, firmar las versiones si el proyecto crece
 #[tauri::command(async)]
 pub fn instalar_version(app: AppHandle, version: String) -> Result<(), String> {
-    numeros(&version).ok_or("Versión no válida")?;
+    numeros(&version).ok_or(tr("Versión no válida", "Invalid version"))?;
     let instalada = std::env::current_exe().is_ok_and(|p| p.with_file_name("unins000.exe").exists());
     if !instalada {
         // Copia suelta, sin instalador que la actualice
@@ -41,8 +41,8 @@ pub fn instalar_version(app: AppHandle, version: String) -> Result<(), String> {
     }
     let destino = std::env::temp_dir().join(format!("Cliptomaniac-{version}-instalador.exe"));
     let url = format!("https://github.com/{REPO}/releases/download/v{version}/Cliptomaniac-{version}-instalador.exe");
-    curl(&["-o", &destino.to_string_lossy(), &url]).ok_or("No se pudo descargar la nueva versión. Prueba más tarde")?;
-    Command::new(&destino).args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ACTUALIZAR"]).spawn().map_err(|e| format!("No se pudo abrir el instalador: {e}"))?;
+    curl(&["-o", &destino.to_string_lossy(), &url]).ok_or(tr("No se pudo descargar la nueva versión. Prueba más tarde", "Could not download the new version. Try again later"))?;
+    Command::new(&destino).args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/ACTUALIZAR"]).spawn().map_err(|e| format!("{}: {e}", tr("No se pudo abrir el instalador", "Could not open the installer")))?;
     motor::pausar_todo(&app);
     app.exit(0);
     Ok(())

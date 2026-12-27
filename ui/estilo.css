@@ -120,6 +120,23 @@ option { background: Canvas; }
 .fichas button:hover { background: var(--celeste2); }
 .aviso { margin-top: 12px; padding: 11px 16px; border-radius: 10px; background: var(--alerta); color: var(--alerta-tinta); font-weight: 500; user-select: text; overflow-wrap: anywhere; }
 
+.repe { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 5px 16px; border-radius: 10px; background: var(--celeste); color: var(--marino); font-weight: 500; }
+.repe span { flex: 1; min-width: 0; padding: 5px 0; overflow-wrap: anywhere; }
+.repe .texto { flex: none; color: inherit; font-weight: 600; text-decoration: underline; }
+.repe .texto:hover { text-decoration-thickness: 2px; }
+.repe.urgente { background: var(--alerta); color: var(--alerta-tinta); }
+#hoja .repe { margin-top: 0; }
+.panel .repe { margin-top: 14px; }
+.perfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.panel .perfiles { margin-top: 14px; }
+.perfil { min-height: 32px; padding: 0 13px; border-radius: 8px; background: var(--gris); font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.perfil:hover { background: var(--gris2); }
+.perfil[aria-pressed=true] { background: var(--celeste); color: var(--marino); }
+.perfil[aria-pressed=true]:hover { background: var(--celeste2); }
+.perfiles .texto { margin-left: 4px; font-size: 13px; }
+#programar { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 11px; font-weight: 500; }
+#cajaListas { width: 260px; margin: 0; background: var(--placa); }
+
 .fila { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
 .fila .portada { width: 144px; height: 81px; border-radius: 9px; flex: none; }
 .fila .cuerpo { flex: 1; min-width: 0; }
@@ -245,10 +262,14 @@ dialog::backdrop { background: rgba(30,36,70,.35); backdrop-filter: blur(8px); }
 
 @media (max-width: 960px) { .fila .portada { width: 112px; height: 63px; } .vista { padding: 0 22px 22px; } .opcion .control { width: 240px; } }
 @media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; } .progreso.sinfin div { animation: none; width: 100% !important; opacity: .4; } }
-#dialogoCancelar { width: min(460px, calc(100vw - 60px)); padding: 24px 28px; }
-#dialogoCancelar h2 { font-size: 18px; }
-#dialogoCancelar p { margin: 8px 0 22px; color: var(--suave); overflow-wrap: anywhere; }
-#dialogoCancelar footer { display: flex; justify-content: flex-end; gap: 10px; }
+.pequeno { width: min(460px, calc(100vw - 60px)); padding: 24px 28px; }
+.pequeno h2 { font-size: 18px; }
+.pequeno p { margin: 8px 0 22px; color: var(--suave); overflow-wrap: anywhere; }
+.pequeno footer { display: flex; justify-content: flex-end; gap: 10px; }
+.pequeno form > p { margin: 14px 0 22px; }
+.pequeno input { height: 38px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 10px; background: var(--placa); user-select: text; }
+.pequeno input:disabled { opacity: .45; }
+#nombrePerfil { width: 100%; margin-bottom: 22px; }
 #dialogoExtension { width: min(560px, calc(100vw - 60px)); padding: 16px 16px 24px 28px; }
 #dialogoExtension header { display: flex; align-items: center; margin-bottom: 8px; }
 #dialogoExtension h2 { flex: 1; }

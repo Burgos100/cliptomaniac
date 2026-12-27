@@ -24,7 +24,40 @@ OutputBaseFilename=Cliptomaniac-{#Version}-instalador
 SolidCompression=yes
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+es.Abierta=Cliptomaniac está abierta. Ciérrala del todo: clic derecho en su icono junto al reloj y Salir.
+en.Abierta=Cliptomaniac is open. Close it completely: right-click its icon next to the clock and choose Quit.
+es.FaltaWebView=A este Windows le falta WebView2, de Microsoft, y sin él la app no se abre.%n%n¿Abrir su página de descarga?
+en.FaltaWebView=This Windows doesn't have Microsoft's WebView2, and the app can't open without it.%n%nOpen its download page?
+es.DondeTitulo=¿Dónde tienes yt-dlp?
+en.DondeTitulo=Where is your yt-dlp?
+es.DondeTexto=Cliptomaniac usa yt-dlp para descargar.
+en.DondeTexto=Cliptomaniac uses yt-dlp to download.
+es.DondeAyuda=Elige la carpeta donde está yt-dlp.exe y pulsa Siguiente. Si no lo tienes, marca la casilla.
+en.DondeAyuda=Choose the folder that contains yt-dlp.exe and click Next. If you don't have it, tick the box.
+es.NoLoTengo=No lo tengo: descargar todo lo necesario (yt-dlp, ffmpeg y Deno, unos 160 MB)
+en.NoLoTengo=I don't have it: download everything needed (yt-dlp, ffmpeg and Deno, about 160 MB)
+es.BajandoTitulo=Descargando lo necesario
+en.BajandoTitulo=Downloading what you need
+es.BajandoTexto=Viene de las páginas oficiales de cada programa en GitHub.
+en.BajandoTexto=It comes from each program's official page on GitHub.
+es.NoEsta=En esa carpeta no está yt-dlp.exe. Puedes marcar la casilla para descargarlo.%n%n¿Instalar igualmente? La app te lo volverá a preguntar al abrirla.
+en.NoEsta=yt-dlp.exe isn't in that folder. You can tick the box to download it.%n%nInstall anyway? The app will ask you again when it opens.
+es.FaltaFfmpeg=ffmpeg (92 MB), para crear MP3 y unir vídeo y audio
+en.FaltaFfmpeg=ffmpeg (92 MB), to create MP3s and join video and audio
+es.FaltaDeno=Deno (44 MB), para descargar de YouTube
+en.FaltaDeno=Deno (44 MB), to download from YouTube
+es.Falta=Tienes yt-dlp, pero falta:%n%1%n%n¿Descargarlo en esa misma carpeta?
+en.Falta=You have yt-dlp, but this is missing:%n%1%n%nDownload it to that same folder?
+es.NoBajo=No se pudo descargar: %1%n%nPulsa Instalar para reintentarlo.
+en.NoBajo=Could not download: %1%n%nClick Install to try again.
+es.NoGuardo=No se pudo guardar el contenido de %1 en %2
+en.NoGuardo=Could not save the contents of %1 in %2
+es.CarpetaYt=Carpeta de yt-dlp:
+en.CarpetaYt=yt-dlp folder:
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -32,7 +65,7 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{c
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "Cliptomaniac.exe"; Flags: ignoreversion
 Source: "navegador.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion
+Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs
 
 ; Así encuentran la app los navegadores. Brave, Vivaldi y Opera leen la clave de Chrome
 [Registry]
@@ -93,7 +126,7 @@ begin
   Result := not CheckForMutexes('{#Id}-sim');
   while not Result do
   begin
-    if SuppressibleMsgBox('Cliptomaniac está abierta. Ciérrala del todo: clic derecho en su icono junto al reloj y Salir.',
+    if SuppressibleMsgBox(CustomMessage('Abierta'),
       mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
       Exit;
     Result := not CheckForMutexes('{#Id}-sim');
@@ -118,8 +151,7 @@ function InitializeSetup: Boolean;
 begin
   Result := AppCerrada;
   if Result and not HayWebView then
-    if SuppressibleMsgBox('A este Windows le falta WebView2, de Microsoft, y sin él la app no se abre.' + #13#10#13#10 +
-      '¿Abrir su página de descarga?', mbConfirmation, MB_YESNO, IDNO) = IDYES then
+    if SuppressibleMsgBox(CustomMessage('FaltaWebView'), mbConfirmation, MB_YESNO, IDNO) = IDYES then
       Abrir(WEB_WEBVIEW);
 end;
 
@@ -169,8 +201,8 @@ end;
 
 procedure InitializeWizard;
 begin
-  PaginaYt := CreateInputDirPage(wpSelectDir, '¿Dónde tienes yt-dlp?', 'Cliptomaniac usa yt-dlp para descargar.',
-    'Elige la carpeta donde está yt-dlp.exe y pulsa Siguiente. Si no lo tienes, marca la casilla.', False, '');
+  PaginaYt := CreateInputDirPage(wpSelectDir, CustomMessage('DondeTitulo'), CustomMessage('DondeTexto'),
+    CustomMessage('DondeAyuda'), False, '');
   PaginaYt.Add('');
   PaginaYt.Values[0] := CarpetaInicial;
 
@@ -179,11 +211,11 @@ begin
   Descargar.Top := PaginaYt.Edits[0].Top + PaginaYt.Edits[0].Height + ScaleY(16);
   Descargar.Width := PaginaYt.SurfaceWidth;
   Descargar.Height := ScaleY(20);
-  Descargar.Caption := 'No lo tengo: descargar todo lo necesario (yt-dlp, ffmpeg y Deno, unos 160 MB)';
+  Descargar.Caption := CustomMessage('NoLoTengo');
   Descargar.OnClick := @AlMarcar;
   Descargar.Checked := (Pos('/DESCARGAR', Uppercase(GetCmdTail)) > 0) or (not WizardSilent and not EstaEn(PaginaYt.Values[0]));
 
-  PaginaBajar := CreateDownloadPage('Descargando lo necesario', 'Viene de las páginas oficiales de cada programa en GitHub.', nil);
+  PaginaBajar := CreateDownloadPage(CustomMessage('BajandoTitulo'), CustomMessage('BajandoTexto'), nil);
 end;
 
 function RevisarCarpeta: Boolean;
@@ -197,16 +229,14 @@ begin
     Exit;
   if not EstaEn(PaginaYt.Values[0]) then
   begin
-    Result := SuppressibleMsgBox('En esa carpeta no está yt-dlp.exe. Puedes marcar la casilla para descargarlo.' + #13#10#13#10 +
-      '¿Instalar igualmente? La app te lo volverá a preguntar al abrirla.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
+    Result := SuppressibleMsgBox(CustomMessage('NoEsta'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDYES) = IDYES;
     Exit;
   end;
   if not Hay('ffmpeg.exe', PaginaYt.Values[0]) then
-    Faltan := #13#10 + 'ffmpeg (92 MB), para crear MP3 y unir vídeo y audio';
+    Faltan := #13#10 + CustomMessage('FaltaFfmpeg');
   if not Hay('deno.exe', PaginaYt.Values[0]) and not Hay('node.exe', '') then
-    Faltan := Faltan + #13#10 + 'Deno (44 MB), para descargar de YouTube';
-  if (Faltan <> '') and (SuppressibleMsgBox('Tienes yt-dlp, pero falta:' + #13#10 + Faltan + #13#10#13#10 +
-    '¿Descargarlo en esa misma carpeta?', mbConfirmation, MB_YESNO, IDNO) = IDYES) then
+    Faltan := Faltan + #13#10 + CustomMessage('FaltaDeno');
+  if (Faltan <> '') and (SuppressibleMsgBox(FmtMessage(CustomMessage('Falta'), [Faltan]), mbConfirmation, MB_YESNO, IDNO) = IDYES) then
   begin
     BajarFfmpeg := Pos('ffmpeg', Faltan) > 0;
     BajarDeno := Pos('Deno', Faltan) > 0;
@@ -232,7 +262,7 @@ begin
     except
       Result := False;
       if not PaginaBajar.AbortedByUser then
-        SuppressibleMsgBox('No se pudo descargar: ' + GetExceptionMessage + #13#10#13#10 + 'Pulsa Instalar para reintentarlo.', mbError, MB_OK, IDOK);
+        SuppressibleMsgBox(FmtMessage(CustomMessage('NoBajo'), [GetExceptionMessage]), mbError, MB_OK, IDOK);
     end;
   finally
     PaginaBajar.Hide;
@@ -254,12 +284,12 @@ var
   Codigo: Integer;
 begin
   if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf "' + ExpandConstant('{tmp}\') + Zip + '" -C "' + Carpeta + '" ' + Opciones, '', SW_HIDE, ewWaitUntilTerminated, Codigo) or (Codigo <> 0) then
-    SuppressibleMsgBox('No se pudo guardar el contenido de ' + Zip + ' en ' + Carpeta, mbError, MB_OK, IDOK);
+    SuppressibleMsgBox(FmtMessage(CustomMessage('NoGuardo'), [Zip, Carpeta]), mbError, MB_OK, IDOK);
 end;
 
 function UpdateReadyMemo(Space, NewLine, Usuario, Destino, Tipo, Componentes, Grupo, Tareas: String): String;
 begin
-  Result := Destino + NewLine + NewLine + 'Carpeta de yt-dlp:' + NewLine + Space + CarpetaYt;
+  Result := Destino + NewLine + NewLine + CustomMessage('CarpetaYt') + NewLine + Space + CarpetaYt;
   if Tareas <> '' then
     Result := Result + NewLine + NewLine + Tareas;
 end;

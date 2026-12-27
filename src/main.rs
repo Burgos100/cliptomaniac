@@ -1,11 +1,13 @@
 #![windows_subsystem = "windows"]
 mod avisos;
 mod enlaces;
+mod idioma;
 mod motor;
 mod version;
 
 use enlaces::{Enlace, Pendiente};
-use motor::{Centro, Encargo};
+use idioma::tr;
+use motor::{Centro, Consulta, Encargo, Programa};
 use serde_json::{json, Value};
 use std::{
     ffi::c_void,
@@ -13,7 +15,7 @@ use std::{
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
-    sync::{atomic::{AtomicPtr, Ordering}, Mutex},
+    sync::{atomic::{AtomicBool, AtomicPtr, Ordering}, Mutex},
     time::SystemTime,
 };
 use tauri::{
@@ -35,12 +37,12 @@ struct Ajuste(PathBuf);
 
 /// Pide la carpeta de yt-dlp y la recuerda. Devuelve false si se cancela.
 fn preguntar_yt(dialogo: rfd::FileDialog, ajuste: &Path) -> Result<bool, String> {
-    let Some(d) = dialogo.set_title("Elige la carpeta donde está yt-dlp.exe").pick_folder() else { return Ok(false) };
+    let Some(d) = dialogo.set_title(tr("Elige la carpeta donde está yt-dlp.exe", "Choose the folder that contains yt-dlp.exe")).pick_folder() else { return Ok(false) };
     if !d.join("yt-dlp.exe").is_file() {
-        return Err(format!("En {} no está yt-dlp.exe", d.display()));
+        return Err(format!("{}: {}", tr("yt-dlp.exe no está en esa carpeta", "yt-dlp.exe isn't in that folder"), d.display()));
     }
     ajuste.parent().map_or(Ok(()), fs::create_dir_all).and_then(|_| fs::write(ajuste, format!("\u{feff}{}", d.display()))) // con marca UTF-8, para que el instalador lea bien las tildes
-        .map_err(|e| format!("No se pudo guardar la carpeta: {e}"))?;
+        .map_err(|e| format!("{}: {e}", tr("No se pudo guardar la carpeta", "Could not save the folder")))?;
     Ok(motor::localizar_yt(ajuste))
 }
 
@@ -127,7 +129,7 @@ fn salida(args: &[&str]) -> String {
 
 #[tauri::command(async)]
 fn opciones(app: AppHandle, ayuda: State<Ayuda>) -> Result<Value, String> {
-    let fecha = motor::ruta_yt().metadata().and_then(|m| m.modified()).map_err(|_| "No encuentro yt-dlp.exe")?;
+    let fecha = motor::ruta_yt().metadata().and_then(|m| m.modified()).map_err(|_| tr("No encuentro yt-dlp.exe", "Can't find yt-dlp.exe"))?;
     let mut guardada = ayuda.0.lock().unwrap();
     if let Some((f, v)) = &*guardada {
         if *f == fecha {
@@ -159,10 +161,10 @@ fn cambiar_yt(ventana: WebviewWindow, ajuste: State<Ajuste>, ayuda: State<Ayuda>
 #[tauri::command(async)]
 fn actualizar() -> String {
     // Sin los argumentos de siempre: un yt-dlp antiguo no conoce --js-runtimes y no llegaría a actualizarse
-    let Ok(s) = Command::new(motor::ruta_yt()).args(["--encoding", "utf-8", "--update"]).creation_flags(motor::SIN_CONSOLA).output() else { return "No se pudo abrir yt-dlp.exe".into() };
+    let Ok(s) = Command::new(motor::ruta_yt()).args(["--encoding", "utf-8", "--update"]).creation_flags(motor::SIN_CONSOLA).output() else { return tr("No se pudo abrir yt-dlp.exe", "Could not open yt-dlp.exe").into() };
     // Si falla, el motivo va por la salida de errores
     let texto = String::from_utf8_lossy(if s.status.success() { &s.stdout } else { &s.stderr }).into_owned();
-    texto.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("yt-dlp no ha dicho por qué").to_string()
+    texto.lines().rfind(|l| !l.trim().is_empty()).unwrap_or(tr("yt-dlp no ha dicho por qué", "yt-dlp didn't say why")).to_string()
 }
 
 #[tauri::command(async)]
@@ -186,13 +188,38 @@ fn registro(app: AppHandle, id: u64) -> String {
 }
 
 #[tauri::command(async)]
-fn accion(app: AppHandle, id: u64, que: String) -> Result<(), String> {
-    motor::accion(&app, id, &que)
+fn accion(app: AppHandle, id: u64, que: String, conexion: Option<Vec<String>>) -> Result<(), String> {
+    motor::accion(&app, id, &que, conexion)
 }
 
 #[tauri::command(async)]
-fn todas(app: AppHandle, que: String) {
-    motor::todas(&app, &que)
+fn todas(app: AppHandle, que: String, conexion: Vec<String>) {
+    motor::todas(&app, &que, conexion)
+}
+
+#[tauri::command(async)]
+fn repetidos(app: AppHandle, enlaces: Vec<Consulta>, audio: bool, carpeta: String) -> Vec<Option<Value>> {
+    motor::repetidos(&app, enlaces, audio, &carpeta)
+}
+
+#[tauri::command(async)]
+fn abrir_archivo(ruta: String) -> Result<(), String> {
+    motor::abrir_archivo(&ruta)
+}
+
+#[tauri::command(async)]
+fn simultaneas(app: AppHandle, cuantas: usize) {
+    motor::simultaneas(&app, cuantas)
+}
+
+#[tauri::command(async)]
+fn programa(app: AppHandle) -> Programa {
+    motor::programa(&app)
+}
+
+#[tauri::command(async)]
+fn programar(app: AppHandle, inicio: Option<u64>, apagar: bool) {
+    motor::programar(&app, inicio, apagar)
 }
 
 #[tauri::command(async)]
@@ -214,7 +241,7 @@ fn elegir(ventana: WebviewWindow, tipo: String) -> Option<String> {
 #[tauri::command(async)]
 fn abrir_carpeta(ruta: String) -> Result<(), String> {
     if !Path::new(&ruta).is_dir() {
-        return Err(format!("La carpeta {ruta} no existe"));
+        return Err(format!("{}: {ruta}", tr("Esta carpeta no existe", "This folder doesn't exist")));
     }
     tauri_plugin_opener::open_path(ruta, None::<&str>).map_err(|e| e.to_string())
 }
@@ -242,9 +269,18 @@ fn ocultar(app: AppHandle) {
 fn abrir_extension() -> Result<(), String> {
     let carpeta = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name("extension");
     if !carpeta.is_dir() {
-        return Err("No encuentro la extensión. Vuelve a instalar Cliptomaniac".into());
+        return Err(tr("No encuentro la extensión. Vuelve a instalar Cliptomaniac", "Can't find the extension. Install Cliptomaniac again").into());
     }
     tauri_plugin_opener::reveal_item_in_dir(carpeta).map_err(|e| e.to_string())
+}
+
+/// El del icono junto al reloj. Se vuelve a crear al cambiar de idioma.
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    Menu::with_items(app, &[
+        &MenuItem::with_id(app, "abrir", tr("Abrir Cliptomaniac", "Open Cliptomaniac"), true, None::<&str>)?,
+        &MenuItem::with_id(app, "capsula", tr("Descarga rápida (Ctrl+Alt+D)", "Quick download (Ctrl+Alt+D)"), true, None::<&str>)?,
+        &MenuItem::with_id(app, "salir", tr("Salir", "Quit"), true, None::<&str>)?,
+    ])
 }
 
 fn main() {
@@ -253,15 +289,17 @@ fn main() {
     }
     let enlace = enlaces::de_args(std::env::args());
     let con_enlace = enlace.is_some();
+    let sin_abrir = AtomicBool::new(con_enlace); // al cambiar de idioma, la página se carga otra vez
     let contexto = tauri::generate_context!();
     let datos = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(&contexto.config().identifier);
     let ajuste = datos.join("carpeta-yt-dlp.txt");
-    let mut problema = "No encuentro yt-dlp.exe".to_string();
+    let mut problema = tr("No encuentro yt-dlp.exe", "Can't find yt-dlp.exe").to_string();
     while !motor::localizar_yt(&ajuste) {
         let seguir = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
             .set_title("Cliptomaniac")
-            .set_description(format!("{problema}.\n\nPulsa Aceptar para elegir la carpeta donde lo tienes. Si aún no lo tienes, descárgalo de github.com/yt-dlp/yt-dlp"))
+            .set_description(format!("{problema}.\n\n{}", tr("Pulsa Aceptar para elegir la carpeta donde lo tienes. Si aún no lo tienes, descárgalo de github.com/yt-dlp/yt-dlp",
+                "Click OK to choose the folder where you have it. If you don't have it yet, get it from github.com/yt-dlp/yt-dlp")))
             .set_buttons(rfd::MessageButtons::OkCancel)
             .show();
         if seguir != rfd::MessageDialogResult::Ok {
@@ -291,15 +329,12 @@ fn main() {
         .manage(Pendiente(Mutex::new(enlace)))
         .setup(|app| {
             motor::cargar(app.handle());
+            motor::vigilar_reloj(app.handle().clone());
             enlaces::vigilar_portapapeles(app.handle().clone(), |app, e| abrir_capsula(app, Some(e)));
             // Si otro programa ya usa el atajo, la cápsula sigue disponible en el icono junto al reloj
             let _ = app.global_shortcut().register(ATAJO);
-            let menu = Menu::with_items(app, &[
-                &MenuItem::with_id(app, "abrir", "Abrir Cliptomaniac", true, None::<&str>)?,
-                &MenuItem::with_id(app, "capsula", "Descarga rápida (Ctrl+Alt+D)", true, None::<&str>)?,
-                &MenuItem::with_id(app, "salir", "Salir", true, None::<&str>)?,
-            ])?;
-            TrayIconBuilder::new()
+            let menu = menu(app.handle())?;
+            TrayIconBuilder::with_id("reloj")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Cliptomaniac")
                 .menu(&menu)
@@ -325,7 +360,7 @@ fn main() {
             if p.event() == PageLoadEvent::Finished {
                 match v.label() {
                     "main" if !con_enlace => drop(v.window().show()),
-                    "capsula" if con_enlace => abrir_capsula(v.app_handle(), None),
+                    "capsula" if sin_abrir.swap(false, Ordering::Relaxed) => abrir_capsula(v.app_handle(), None),
                     _ => {}
                 }
             }
@@ -343,7 +378,7 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, todas, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+            idioma::poner_idioma, repetidos, abrir_archivo, simultaneas, programa, programar, version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, todas, vaciar, elegir, abrir_carpeta, altura, abrir_principal
         ])
         .build(contexto)
         .expect("no se pudo abrir la ventana")

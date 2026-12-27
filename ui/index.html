@@ -37,7 +37,7 @@
   <main id="contenido">
     <div class="aviso" id="aviso" role="alert" hidden></div>
     <section class="vista" id="descargas">
-      <header data-tauri-drag-region><h1 data-tauri-drag-region>Descargas</h1><p id="pistaAtajo"></p></header>
+      <header data-tauri-drag-region><h1 data-tauri-drag-region>Descargas</h1><p id="pistaAtajo"></p><button class="pildora" id="programar" data-i="reloj" title="Descargar más tarde o apagar el PC al acabar"><span>Programar</span></button></header>
       <form class="barra" id="barra">
         <span data-i="enlace" style="display: flex"></span>
         <input id="enlace" placeholder="Pega uno o varios enlaces" aria-label="Enlaces" spellcheck="false" autocomplete="off">
@@ -48,7 +48,10 @@
         <button type="button" class="pildora" id="detalles" data-i="ajustes" aria-label="Detalles" title="Elegir calidad, subtítulos o un fragmento"><span>Detalles</span></button>
         <button class="pildora azul" id="bajar">Descargar</button>
       </form>
+      <div class="repe" id="repe" role="status" hidden></div>
+      <div class="perfiles" id="perfiles" role="group" aria-label="Perfiles"></div>
       <div class="fichas" id="fichas" hidden></div>
+      <div class="repe" id="programa" hidden><span id="textoPrograma"></span><button class="texto" id="empezarYa">Empezar ya</button><button class="texto" id="noApagar">No apagar</button></div>
       <div id="bloqueCurso"><header><h2>En curso</h2><button class="texto" id="pausarTodo" hidden>Pausar todo</button></header><div id="curso"></div></div>
       <div id="bloqueFallos" hidden><header><h2>No se pudieron descargar</h2><button class="texto" id="reintentarTodo" hidden>Reintentar todo</button></header><div id="fallos"></div></div>
       <div id="bloqueHoy"><h2>Terminadas hoy</h2><div class="rejilla" id="hoy"></div></div>
@@ -56,9 +59,10 @@
     </section>
 
     <section class="vista" id="terminadas" hidden>
-      <header data-tauri-drag-region><h1 data-tauri-drag-region>Terminadas</h1><button class="texto" id="vaciar" title="Los archivos no se borran">Vaciar la lista</button></header>
+      <header data-tauri-drag-region><h1 data-tauri-drag-region>Terminadas</h1><label class="buscar" id="cajaListas" data-i="buscar" data-lado="18"><input id="buscarListas" type="search" placeholder="Buscar por título o canal" aria-label="Buscar por título o canal" spellcheck="false"></label><button class="texto" id="vaciar" title="Los archivos no se borran">Vaciar la lista</button></header>
       <div class="rejilla" id="listas"></div>
       <div class="vacio" id="vacioListas" data-i="terminadas" data-lado="44">Aquí aparecerá todo lo que descargues.</div>
+      <div class="vacio" id="nadaListas" data-i="buscar" data-lado="44" hidden>Nada coincide. Prueba con otra palabra.</div>
     </section>
 
     <section class="vista" id="opciones" hidden>
@@ -73,10 +77,27 @@
   <header><h2 id="tituloRegistro"></h2><button class="redondo" id="cerrarRegistro" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>
   <pre id="textoRegistro" tabindex="0"></pre>
 </dialog>
-<dialog id="dialogoCancelar" role="alertdialog" aria-labelledby="tituloCancelar" aria-describedby="textoCancelar">
+<dialog class="pequeno" id="dialogoCancelar" role="alertdialog" aria-labelledby="tituloCancelar" aria-describedby="textoCancelar">
   <h2 id="tituloCancelar">¿Cancelar esta descarga?</h2>
   <p id="textoCancelar"></p>
   <footer><button class="pildora" id="siCancelar">Cancelar y borrar</button><button class="pildora azul" id="noCancelar" autofocus>Seguir descargando</button></footer>
+</dialog>
+<dialog class="pequeno" id="dialogoPrograma" aria-labelledby="tituloPrograma">
+  <form id="formPrograma">
+    <h2 id="tituloPrograma">Programar las descargas</h2>
+    <div class="extra"><div id="exHora">Esperar hasta esta hora</div><input type="time" id="horaPrograma" value="03:00" aria-label="Hora de inicio"><button type="button" class="interruptor" id="conHora" role="switch" aria-checked="true" aria-labelledby="exHora"></button></div>
+    <div class="extra"><div id="exApagar">Apagar el PC al acabar<small>Avisa un minuto antes y se puede cancelar.</small></div><button type="button" class="interruptor" id="alApagar" role="switch" aria-checked="false" aria-labelledby="exApagar"></button></div>
+    <p>Deja el PC encendido y la app abierta. Lo que tengas en pausa no empezará.</p>
+    <footer><button type="button" class="pildora" id="noPrograma">Cancelar</button><button class="pildora azul">Guardar</button></footer>
+  </form>
+</dialog>
+<dialog class="pequeno" id="dialogoPerfil" aria-labelledby="tituloPerfil">
+  <form id="formPerfil">
+    <h2 id="tituloPerfil">Guardar como perfil</h2>
+    <p id="textoPerfil"></p>
+    <input id="nombrePerfil" maxlength="30" placeholder="Nombre del perfil" aria-label="Nombre del perfil" autocomplete="off">
+    <footer><button type="button" class="pildora" id="noPerfil">Cancelar</button><button class="pildora azul">Guardar</button></footer>
+  </form>
 </dialog>
 <dialog id="dialogoExtension" aria-labelledby="tituloExtension">
   <header><h2 id="tituloExtension">Extensión para el navegador</h2><button class="redondo" id="cerrarExtension" aria-label="Cerrar" title="Cerrar (Esc)" data-i="cerrar"></button></header>

@@ -1,5 +1,7 @@
 # Privacidad
 
+[English](PRIVACY.md)
+
 Ni la app Cliptomaniac ni su extensión recogen datos personales. No hay cuentas, estadísticas, anuncios ni servidores propios.
 
 ## La extensión

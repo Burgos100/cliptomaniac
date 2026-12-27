@@ -3,7 +3,8 @@ import assert from "node:assert";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { categorias, leerAyuda } from "./ui/opciones.js";
-import { argumentos, leerTiempo, rangos, separarEnlaces, tiempo } from "./ui/comun.js";
+import { argumentos, explicar, leerTiempo, rangos, separarEnlaces, solucion, tiempo } from "./ui/comun.js";
+import INGLES from "./ui/ingles.js";
 
 const aqui = import.meta.dirname;
 const ayuda = execFileSync(process.argv[2] || aqui + "/../yt-dlp.exe", ["--ignore-config", "--encoding", "utf-8", "--help"], { encoding: "utf8", env: { ...process.env, COLUMNS: "5000" } });
@@ -36,6 +37,21 @@ assert.equal(rangos([1, 2, 3, 7, 9, 10]), "1-3,7,9-10");
 assert.deepEqual(argumentos({ ...base, elegidos: [2, 3] }, { "--playlist-items": [["9"]] }).slice(-4), ["--playlist-items", "9", "--playlist-items", "2-3"]);
 assert.deepEqual(separarEnlaces("Mira: https://a.es/1, y\nhttps://b.es/2 https://a.es/1"), ["https://a.es/1", "https://b.es/2"]);
 assert.deepEqual([separarEnlaces(" ytsearch:dos gatos "), separarEnlaces("  ")], [["ytsearch:dos gatos"], []]);
+
+assert.equal(argumentos({ ...base, deNuevo: true }, {}).includes("--force-overwrites"), true);
+assert.equal(solucion("ERROR: Sign in to confirm you're not a bot")[1], "--cookies-from-browser");
+assert.equal(solucion("ERROR: Could not copy Chrome cookie database")[0], "Elegir otro navegador");
+assert.deepEqual([explicar("algo raro"), solucion("algo raro")], ["algo raro", []]);
+
+// Todo texto en español tiene su versión en inglés, con los mismos huecos, y no sobra ninguna
+const leer = f => readFileSync(aqui + "/ui/" + f, "utf8"), etiquetas = JSON.parse(leer("etiquetas.json"));
+const textos = new Set(Object.values(etiquetas.opciones).flat());
+for (const f of ["app.js", "capsula.js", "comun.js", "hoja.js", "opciones.js"]) for (const m of leer(f).matchAll(/\bT\("((?:[^"\\]|\\.)*)"/g)) textos.add(JSON.parse(`"${m[1]}"`));
+for (const f of ["index.html", "capsula.html"]) for (const m of leer(f).replace(/&#x\w+;/g, "").matchAll(/>([^<]+)<|(?:title|aria-label|placeholder)="([^"]+)"/g)) if (/\p{L}/u.test(m[1] ?? m[2])) textos.add((m[1] ?? m[2]).trim());
+const huecos = t => (t.match(/\{\d\}/g) || []).sort().join();
+assert.deepEqual([...textos].filter(t => !INGLES[t]), [], "sin traducir al inglés");
+assert.deepEqual(Object.keys(INGLES).filter(t => !textos.has(t)), [], "traducciones que ya no se usan");
+assert.deepEqual(Object.entries(INGLES).filter(([a, b]) => huecos(a) !== huecos(b)), [], "huecos distintos");
 
 const sinTexto = todas.filter(o => o.nombre === o.flag).map(o => o.flag);
 console.log(`Bien: ${reales.size} opciones, todas en la interfaz.`, ...(sinTexto.length ? ["Sin traducir:", ...sinTexto] : []));

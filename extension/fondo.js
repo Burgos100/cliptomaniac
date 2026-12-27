@@ -13,7 +13,7 @@ async function enviar(url) {
 const ayuda = motivo => chrome.tabs.create({ url: "ayuda.html#" + motivo });
 
 chrome.runtime.onInstalled.addListener(() => chrome.contextMenus.create({
-  id: "enviar", title: "Descargar con Cliptomaniac", contexts: ["page", "link", "video", "audio"], documentUrlPatterns: ["http://*/*", "https://*/*"],
+  id: "enviar", title: chrome.i18n.getMessage("descargar"), contexts: ["page", "link", "video", "audio"], documentUrlPatterns: ["http://*/*", "https://*/*"],
 }));
 chrome.contextMenus.onClicked.addListener(i => enviar(i.linkUrl || i.pageUrl));
 chrome.action.onClicked.addListener(p => enviar(p.url));

@@ -1,0 +1,23 @@
+{
+  "descripcion": {
+    "message": "Send the video you're watching to the Cliptomaniac app for Windows."
+  },
+  "descargar": {
+    "message": "Download with Cliptomaniac"
+  },
+  "appTitulo": {
+    "message": "Can't find the Cliptomaniac app"
+  },
+  "appTexto": {
+    "message": "Install version 1.2 or later and click the button again."
+  },
+  "appEnlace": {
+    "message": "Get Cliptomaniac"
+  },
+  "paginaTitulo": {
+    "message": "This page can't be sent"
+  },
+  "paginaTexto": {
+    "message": "Open a video's page and click the button again."
+  }
+}
