@@ -52,7 +52,7 @@ $app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
 # Lee la ventana con la accesibilidad de Windows: el puerto de depuración de WebView2 no funciona como administrador
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $todo = [Windows.Automation.Condition]::TrueCondition
-function Partes { $app.Refresh(); if ($app.MainWindowHandle) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo) } }
+function Partes { $app.Refresh(); if ($app.MainWindowHandle -and $app.MainWindowHandle -ne [IntPtr]::Zero) { [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindAll('Descendants', $todo) } }
 function Textos { Partes | ForEach-Object { $_.Current.Name } }
 function Invocar($patron) {
   $b = Partes | Where-Object { $_.Current.Name -match $patron -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1
