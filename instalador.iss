@@ -1,7 +1,8 @@
 ﻿; Instalador de Cliptomaniac (Inno Setup 6.3 o posterior).
 ; Uso: ISCC /DVersion=1.0.0 /DExe=target\release\cliptomaniac.exe instalador.iss
 ; Sin ventanas: instalador.exe /VERYSILENT y /YTDLP="C:\carpeta de yt-dlp" o /DESCARGAR
-; La app se actualiza con /SILENT /ACTUALIZAR: espera a que se cierre y la vuelve a abrir
+; Con /COPIAR, además, trae ese yt-dlp a la carpeta de Cliptomaniac
+; La app se actualiza con /ACTUALIZAR: espera a que se cierre y la vuelve a abrir (con /OCULTA, sin ventana; con /NOABRIR, no)
 #define Id "local.centro-de-descargas"
 
 [Setup]
@@ -40,6 +41,10 @@ es.DondeAyuda=Elige la carpeta donde está yt-dlp.exe y pulsa Siguiente. Si no l
 en.DondeAyuda=Choose the folder that contains yt-dlp.exe and click Next. If you don't have it, tick the box.
 es.NoLoTengo=No lo tengo: descargar todo lo necesario (yt-dlp, ffmpeg y Deno, unos 160 MB)
 en.NoLoTengo=I don't have it: download everything needed (yt-dlp, ffmpeg and Deno, about 160 MB)
+es.Copiar=Copiar yt-dlp, ffmpeg y Deno a la carpeta de Cliptomaniac (recomendado)
+en.Copiar=Copy yt-dlp, ffmpeg and Deno to the Cliptomaniac folder (recommended)
+es.CopiarAyuda=Así puedes mover o borrar la otra carpeta. Los archivos originales no se tocan.
+en.CopiarAyuda=That way you can move or delete the other folder. The original files stay untouched.
 es.BajandoTitulo=Descargando lo necesario
 en.BajandoTitulo=Downloading what you need
 es.BajandoTexto=Viene de las páginas oficiales de cada programa en GitHub.
@@ -50,8 +55,8 @@ es.FaltaFfmpeg=ffmpeg (92 MB), para crear MP3 y unir vídeo y audio
 en.FaltaFfmpeg=ffmpeg (92 MB), to create MP3s and join video and audio
 es.FaltaDeno=Deno (44 MB), para descargar de YouTube
 en.FaltaDeno=Deno (44 MB), to download from YouTube
-es.Falta=Tienes yt-dlp, pero falta:%n%1%n%n¿Descargarlo en esa misma carpeta?
-en.Falta=You have yt-dlp, but this is missing:%n%1%n%nDownload it to that same folder?
+es.Falta=Tienes yt-dlp, pero falta:%n%1%n%n¿Descargarlo también?
+en.Falta=You have yt-dlp, but this is missing:%n%1%n%nDownload it too?
 es.NoBajo=No se pudo descargar: %1%n%nPulsa Instalar para reintentarlo.
 en.NoBajo=Could not download: %1%n%nClick Install to try again.
 es.NoGuardo=No se pudo guardar el contenido de %1 en %2
@@ -66,6 +71,21 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{c
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "Cliptomaniac.exe"; Flags: ignoreversion
 Source: "navegador.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs
+; Las herramientas que ya tiene el usuario. La misma lista está en src/motor.rs
+#define Traer(Archivo) 'Source: "{code:CarpetaOrigen}\' + Archivo + '"; DestDir: "{app}\herramientas"; Flags: external ignoreversion skipifsourcedoesntexist; Check: Copiando'
+#emit Traer("yt-dlp.exe")
+#emit Traer("yt-dlp.conf")
+#emit Traer("ffmpeg.exe")
+#emit Traer("ffprobe.exe")
+#emit Traer("deno.exe")
+#emit Traer("avcodec-*.dll")
+#emit Traer("avdevice-*.dll")
+#emit Traer("avfilter-*.dll")
+#emit Traer("avformat-*.dll")
+#emit Traer("avutil-*.dll")
+#emit Traer("postproc-*.dll")
+#emit Traer("swresample-*.dll")
+#emit Traer("swscale-*.dll")
 
 ; Así encuentran la app los navegadores. Brave, Vivaldi y Opera leen la clave de Chrome
 [Registry]
@@ -83,7 +103,7 @@ Name: "{autodesktop}\Cliptomaniac"; Filename: "{app}\Cliptomaniac.exe"; Tasks: e
 
 [Run]
 Filename: "{app}\Cliptomaniac.exe"; Description: "{cm:LaunchProgram,Cliptomaniac}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Cliptomaniac.exe"; Flags: nowait; Check: Actualizando
+Filename: "{app}\Cliptomaniac.exe"; Parameters: "{code:Oculta}"; Flags: nowait; Check: Reabrir
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\herramientas"
@@ -99,7 +119,8 @@ const
 var
   PaginaYt: TInputDirWizardPage;
   PaginaBajar: TDownloadWizardPage;
-  Descargar: TNewCheckBox;
+  Descargar, Copiar: TNewCheckBox;
+  AyudaCopiar: TNewStaticText;
   BajarFfmpeg, BajarDeno: Boolean;
 
 procedure Abrir(Web: String);
@@ -109,9 +130,25 @@ begin
   ShellExec('open', Web, '', '', SW_SHOWNORMAL, ewNoWait, Codigo);
 end;
 
+function Pedido(Opcion: String): Boolean;
+begin
+  Result := Pos(Opcion, Uppercase(GetCmdTail)) > 0;
+end;
+
 function Actualizando: Boolean;
 begin
-  Result := Pos('/ACTUALIZAR', Uppercase(GetCmdTail)) > 0;
+  Result := Pedido('/ACTUALIZAR');
+end;
+
+function Reabrir: Boolean;
+begin
+  Result := Actualizando and not Pedido('/NOABRIR');
+end;
+
+function Oculta(Nada: String): String;
+begin
+  if Pedido('/OCULTA') then
+    Result := '--oculta';
 end;
 
 { Windows no deja reemplazar ni borrar un programa abierto }
@@ -185,9 +222,20 @@ begin
   Result := FileSearch(Programa, Carpeta + ';' + GetEnv('PATH')) <> '';
 end;
 
+function CarpetaOrigen(Nada: String): String;
+begin
+  Result := RemoveBackslashUnlessRoot(PaginaYt.Values[0]);
+end;
+
+function Copiando: Boolean;
+begin
+  Result := Copiar.Checked and not Descargar.Checked and not Actualizando and EstaEn(CarpetaOrigen('')) and
+    (CompareText(CarpetaOrigen(''), ExpandConstant('{app}\herramientas')) <> 0);
+end;
+
 function CarpetaYt: String;
 begin
-  if Descargar.Checked then
+  if Descargar.Checked or Copiando then
     Result := ExpandConstant('{app}\herramientas')
   else
     Result := RemoveBackslashUnlessRoot(PaginaYt.Values[0]);
@@ -197,6 +245,7 @@ procedure AlMarcar(Sender: TObject);
 begin
   PaginaYt.Edits[0].Enabled := not Descargar.Checked;
   PaginaYt.Buttons[0].Enabled := not Descargar.Checked;
+  Copiar.Enabled := not Descargar.Checked;
 end;
 
 procedure InitializeWizard;
@@ -212,8 +261,27 @@ begin
   Descargar.Width := PaginaYt.SurfaceWidth;
   Descargar.Height := ScaleY(20);
   Descargar.Caption := CustomMessage('NoLoTengo');
+
+  Copiar := TNewCheckBox.Create(PaginaYt);
+  Copiar.Parent := PaginaYt.Surface;
+  Copiar.Top := Descargar.Top + Descargar.Height + ScaleY(12);
+  Copiar.Width := PaginaYt.SurfaceWidth;
+  Copiar.Height := ScaleY(20);
+  Copiar.Caption := CustomMessage('Copiar');
+  Copiar.Checked := Pedido('/COPIAR') or not WizardSilent;
+
+  AyudaCopiar := TNewStaticText.Create(PaginaYt);
+  AyudaCopiar.Parent := PaginaYt.Surface;
+  AyudaCopiar.Top := Copiar.Top + Copiar.Height + ScaleY(2);
+  AyudaCopiar.Left := ScaleX(18);
+  AyudaCopiar.AutoSize := False;
+  AyudaCopiar.WordWrap := True;
+  AyudaCopiar.Width := PaginaYt.SurfaceWidth - AyudaCopiar.Left;
+  AyudaCopiar.Height := ScaleY(32);
+  AyudaCopiar.Caption := CustomMessage('CopiarAyuda');
+
   Descargar.OnClick := @AlMarcar;
-  Descargar.Checked := (Pos('/DESCARGAR', Uppercase(GetCmdTail)) > 0) or (not WizardSilent and not EstaEn(PaginaYt.Values[0]));
+  Descargar.Checked := Pedido('/DESCARGAR') or (not WizardSilent and not EstaEn(PaginaYt.Values[0]));
 
   PaginaBajar := CreateDownloadPage(CustomMessage('BajandoTitulo'), CustomMessage('BajandoTexto'), nil);
 end;

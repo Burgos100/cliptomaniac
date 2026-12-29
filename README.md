@@ -30,11 +30,11 @@
 ## Install
 
 1. Download the installer of the [latest version](https://github.com/Burgos100/cliptomaniac/releases/latest) and open it.
-2. If you already have yt-dlp, choose its folder. If not, tick the box and the installer downloads what's needed from the official pages: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) to create MP3s and join video and audio, and [Deno](https://github.com/denoland/deno) for YouTube.
+2. If you already have yt-dlp, choose its folder; the installer copies it to the Cliptomaniac folder unless you untick the box. If you don't have it, tick the box and the installer downloads what's needed from the official pages: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) to create MP3s and join video and audio, and [Deno](https://github.com/denoland/deno) for YouTube.
 
-When it opens and once a day, the app asks GitHub whether there is a new version of itself or of yt-dlp. If there is, **Updates** says so and installs it with one button.
+When it opens and once a day, the app asks GitHub whether there is a new version of itself or of yt-dlp. The app updates itself after you close the window, when no downloads are pending, and only if the version is signed by Cliptomaniac. You can turn this off in **Settings**, **Updates**. yt-dlp updates with a button on that same page.
 
-The installer isn't signed, so Windows may show an "unknown publisher" warning. GitHub builds every installer from this code; you can see the process in the Actions tab.
+The installer doesn't have a paid Windows certificate, so Windows may show an "unknown publisher" warning. GitHub builds every installer from this code; you can see the process in the Actions tab.
 
 Requirements: 64-bit Windows 10 (1809) or 11, with WebView2 (Windows 11 includes it).
 

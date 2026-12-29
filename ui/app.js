@@ -376,21 +376,26 @@ function paginaGeneral() {
       filaApp("teclado", T("Barra rápida"), base.atajo === false ? T("Otro programa ya usa Ctrl+Alt+D. Ábrela desde el icono junto al reloj.") : T("Se abre desde cualquier programa con este atajo."), base.atajo === false ? "" : crear("kbd", { textContent: "Ctrl+Alt+D" })),
       filaApp("extension", T("Extensión para el navegador"), T("Envía el vídeo que estés viendo en Chrome, Edge, Brave o Vivaldi."), crear("button", { className: "pildora", textContent: T("Cómo instalarla"), onclick: () => $("dialogoExtension").showModal() }))),
     crear("h2", { textContent: T("Motor de descargas") }),
-    crear("div", { className: "bloque" }, filaApp("carpeta", T("Carpeta de yt-dlp"), T("Cámbiala si has movido yt-dlp.exe a otro sitio."),
-      crear("button", { className: "pildora", textContent: T("Cambiar"), onclick: conAviso(async () => { if (await pedir("cambiar_yt")) { await cargarOpciones(); buscarVersiones(); } }) })))];
+    crear("div", { className: "bloque" }, filaApp("carpeta", T("Carpeta de yt-dlp"), base.carpetaYt || T("Cámbiala si has movido yt-dlp.exe a otro sitio."),
+      crear("button", { className: "pildora", textContent: T("Cambiar"), onclick: conAviso(async () => { if (await pedir("cambiar_yt")) { await cargarOpciones(); buscarVersiones(); } }) })),
+      ...(base.propia === false ? [filaApp("bajar", T("Guardar yt-dlp junto a la app"), T("Copia yt-dlp, ffmpeg y Deno a la carpeta de Cliptomaniac. Así puedes mover o borrar la otra."),
+        crear("button", { className: "pildora", textContent: T("Copiar"), onclick: conAviso(async e => { e.target.disabled = true; try { await pedir("traer_yt"); await cargarOpciones(); } finally { e.target.disabled = false; } }) }))] : []))];
 }
 function paginaNovedades() {
   const buscando = Object.values(novedades).some(n => n.estado === "buscando"), ocupado = Object.values(novedades).some(n => n.estado === "instalando");
   const fila = (que, i, para, alInstalar) => {
     const n = novedades[que], [texto, clase] = n.estado === "buscando" ? [T("Buscando…")] : n.estado === "instalando" ? [T("Instalando la {0}…", n.nueva)] : n.estado === "fallo" ? [T("No se pudo comprobar. Revisa tu conexión.")]
-      : n.nueva ? [T("Disponible la {0}.", n.nueva) + " " + alInstalar, "nuevo"] : n.estado === "al día" ? [T("Al día"), "bien"] : [""];
+      : n.problema ? [n.problema] : n.lista ? [T("La {0} está lista. Se instala sola al cerrar la ventana, cuando no haya descargas.", n.nueva), "nuevo"] : n.nueva ? [T("Disponible la {0}.", n.nueva) + " " + alInstalar, "nuevo"] : n.estado === "al día" ? [T("Al día"), "bien"] : [""];
     const f = filaApp(i, n.nombre + " " + n.version, para, n.nueva && n.estado !== "buscando" ? crear("button", { className: "pildora azul", disabled: ocupado, textContent: T("Actualizar"), "aria-label": T("Actualizar {0}", n.nombre), onclick: () => instalar(que) }) : "");
     f.querySelector(".que").append(crear("div", { className: "pista " + (clase || ""), textContent: texto }));
     return f;
   };
+  const sola = interruptor("sola", prefs.autoactualizar, si => { prefs.autoactualizar = si; guardar(); prepararVersion(); });
+  sola.setAttribute("aria-label", T("Actualizar Cliptomaniac sola"));
   return [crear("div", { className: "bloque", role: "status" },
       fila("app", "novedad", T("La app: ventanas, barra rápida y avisos."), T("La app se cierra y vuelve a abrirse; las descargas se pausan.")),
       fila("yt", "bajar", T("El motor que descarga. Si un sitio deja de funcionar, actualízalo."), "")),
+    crear("div", { className: "bloque" }, filaApp("escudo", T("Actualizar Cliptomaniac sola"), T("Solo instala versiones con la firma de Cliptomaniac, y nunca a mitad de una descarga."), sola)),
     crear("button", { className: "pildora", disabled: buscando || ocupado, textContent: buscando ? T("Buscando…") : T("Buscar actualizaciones"), onclick: conAviso(buscarVersiones) })];
 }
 const PAGINAS = [
@@ -483,7 +488,15 @@ async function buscarVersiones() {
     pintarNovedades();
     try { n.nueva = await pedir("buscar_version", { que, actual: n.version }); n.estado = "al día"; } catch { n.estado = "fallo"; }
     pintarNovedades();
+    if (que === "app" && n.nueva) prepararVersion();
   }));
+}
+/** Descarga y comprueba la versión nueva de la app; la instala la parte nativa cuando no molesta. */
+async function prepararVersion() {
+  const n = novedades.app;
+  n.lista = false; n.problema = "";
+  try { n.lista = await pedir("preparar_version", { version: prefs.autoactualizar && n.nueva || null }); } catch (e) { n.problema = String(e); }
+  pintarNovedades();
 }
 const instalar = que => conAviso(async () => {
   const n = novedades[que];

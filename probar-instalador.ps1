@@ -225,9 +225,49 @@ $app = Get-Process Cliptomaniac -ErrorAction SilentlyContinue
 Exigir $app 'la app se vuelve a abrir'
 Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq "$dir\herramientas") 'recuerda la carpeta'
 $app | Stop-Process
+
+# 5. Se actualiza sola desde un servidor propio: rechaza lo que no lleva su firma, y lo demás lo instala al ocultarse o al salir
+$raiz = New-Item -ItemType Directory -Force "$env:TEMP\futura"
+$api = New-Item -ItemType Directory -Force "$raiz\repos\Burgos100\cliptomaniac\releases"
+$bajada = New-Item -ItemType Directory -Force "$raiz\Burgos100\cliptomaniac\releases\download\v9.9.9"
+'{"tag_name":"v9.9.9"}' | Set-Content "$api\latest"
+Copy-Item target/futura/* $bajada
+$firma = Get-Item "$bajada\*.firma"
+$buena = Get-Content $firma
+# Firmado de verdad, pero para otro número de versión
+Copy-Item "$instalador.firma" $firma
+Copy-Item $instalador "$bajada\Cliptomaniac-9.9.9-instalador.exe"
+$servidor = Start-Process python -ArgumentList '-m', 'http.server', '8124', '--bind', '127.0.0.1', '--directory', "`"$raiz`"" -PassThru -WindowStyle Hidden
+Exigir (Esperar { Test-Connection 127.0.0.1 -TcpPort 8124 -Quiet } 20) 'hay un servidor de versiones'
+$env:CLIPTOMANIAC_PRUEBA = 'http://127.0.0.1:8124'
+function Instalada { (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like 'Cliptomaniac*').DisplayVersion }
+$de = Instalada
+$app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
+Exigir (Esperar { (Textos) -match '^Actualizaciones' } 60) 'se abre con el servidor de versiones'
+Invocar '^Actualizaciones'
+Exigir (Esperar { (Textos) -match 'no lleva la firma de Cliptomaniac' } 60) "rechaza un instalador antiguo con otro número: $((Textos) -join ' | ')"
+Foto 'firma-mala'
+Exigir (-not (Test-Path "$env:LOCALAPPDATA\local.centro-de-descargas\actualizacion")) 'y lo borra'
+Copy-Item target/futura/* $bajada -Force
+Invocar '^Buscar actualizaciones$'
+Exigir (Esperar { (Textos) -match '^La 9\.9\.9 está lista' } 60) "acepta el que lleva su firma: $((Textos) -join ' | ')"
+Foto 'actualizacion-lista'
+Exigir ((Instalada) -eq $de) 'no se instala con la ventana abierta'
+$viejo = $app.Id
+$ventana = $app.MainWindowHandle
+[void]([Windows.Automation.AutomationElement]::FromHandle($ventana).FindAll('Descendants', $todo) | Where-Object { $_.Current.Name -eq 'Cerrar' -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+Exigir (Esperar { (Instalada) -eq '9.9.9' } 150) "con la ventana cerrada se instala sola. Antes $de, ahora $(Instalada)"
+Exigir (Esperar { Get-Process Cliptomaniac -ErrorAction SilentlyContinue | Where-Object Id -ne $viejo } 30) 'y vuelve junto al reloj'
+Start-Sleep 5
+$principal = [Api.Win]::FindWindow('Tauri Window', 'Cliptomaniac')
+Exigir ($principal -ne [IntPtr]::Zero -and -not [Api.Win]::IsWindowVisible($principal)) 'sin enseñar la ventana'
+Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq "$dir\herramientas") 'y recuerda la carpeta de yt-dlp'
+Remove-Item Env:CLIPTOMANIAC_PRUEBA
+Stop-Process $servidor.Id
+Get-Process Cliptomaniac | Stop-Process
 Desinstalar
 
-# 5. Quien ya tiene yt-dlp, en una carpeta con espacios y tildes; la segunda vez tiene que recordarla
+# 6. Quien ya tiene yt-dlp, en una carpeta con espacios y tildes; la segunda vez tiene que recordarla
 $yt = 'C:\mi yt-dlp ñ'
 New-Item -ItemType Directory -Force $yt | Out-Null
 Invoke-WebRequest https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe -OutFile "$yt\yt-dlp.exe"
@@ -235,5 +275,25 @@ foreach ($opciones in "/YTDLP=`"$yt`"", $null) {
   Exigir ((Instalar $opciones) -eq 0) 'instala con yt-dlp propio'
   Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq $yt) 'guarda la carpeta elegida'
 }
+# Con /COPIAR, el instalador lo trae a la carpeta de la app; lo ajeno se queda
+'ajeno' | Set-Content "$yt\factura.pdf"
+Exigir ((Instalar "/YTDLP=`"$yt`"", '/COPIAR') -eq 0) 'instala copiando yt-dlp'
+Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq "$dir\herramientas") 'usa la copia'
+Exigir ((Get-ChildItem "$dir\herramientas").Name -join ',' -eq 'yt-dlp.exe') 'y solo copia las herramientas'
 Desinstalar
 Exigir (Test-Path "$yt\yt-dlp.exe") 'no toca el yt-dlp del usuario'
+# El botón de Ajustes hace lo mismo
+Exigir ((Instalar "/YTDLP=`"$yt`"") -eq 0) 'instala otra vez con yt-dlp propio'
+$app = Start-Process "$dir\Cliptomaniac.exe" -PassThru
+Exigir (Esperar { (Textos) -match '^Ajustes$' } 60) 'se abre'
+Start-Sleep 8
+Invocar '^Ajustes$'
+Exigir (Esperar { (Textos) -contains 'Guardar yt-dlp junto a la app' } 20) "ofrece traer yt-dlp: $((Textos) -join ' | ')"
+Foto 'traer'
+Invocar '^Copiar$'
+Exigir (Esperar { (Textos) -contains "$dir\herramientas" } 40) "enseña la carpeta nueva: $((Textos) -join ' | ')"
+Exigir (-not ((Textos) -contains 'Guardar yt-dlp junto a la app')) 'y ya no lo ofrece'
+Exigir ((Get-Content $ajuste -Encoding utf8).Trim() -eq "$dir\herramientas") 'y lo recuerda'
+Stop-Process $app.Id
+Desinstalar
+Exigir ((Test-Path "$yt\yt-dlp.exe") -and (Test-Path "$yt\factura.pdf")) 'los originales siguen donde estaban'

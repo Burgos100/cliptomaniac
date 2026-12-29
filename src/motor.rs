@@ -155,6 +155,47 @@ fn carpeta_yt() -> PathBuf {
     CARPETA_YT.read().unwrap().clone().unwrap_or_default()
 }
 
+/// La carpeta de Cliptomaniac para yt-dlp y compañía. El instalador la llena y la quita al desinstalar.
+fn carpeta_propia() -> Option<PathBuf> {
+    std::env::current_exe().ok().map(|p| p.with_file_name("herramientas"))
+}
+
+pub fn es_propia() -> bool {
+    carpeta_propia().and_then(|p| p.canonicalize().ok()).is_some_and(|p| carpeta_yt().canonicalize().is_ok_and(|y| y == p))
+}
+
+pub fn texto_carpeta() -> String {
+    carpeta_yt().display().to_string()
+}
+
+/// Lo que se copia de la carpeta del usuario, donde puede haber cualquier otra cosa. La misma lista está en instalador.iss.
+/// shortcut: no copia yt-dlp-plugins, añadirla si alguien usa complementos
+fn es_herramienta(nombre: &str) -> bool {
+    let n = nombre.to_lowercase();
+    ["yt-dlp.exe", "yt-dlp.conf", "ffmpeg.exe", "ffprobe.exe", "deno.exe"].contains(&n.as_str())
+        || (n.ends_with(".dll") && ["avcodec-", "avdevice-", "avfilter-", "avformat-", "avutil-", "postproc-", "swresample-", "swscale-"].iter().any(|i| n.starts_with(i)))
+}
+
+fn copiar_herramientas(de: &Path, a: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(a)?;
+    for f in fs::read_dir(de)? {
+        let f = f?;
+        if es_herramienta(&f.file_name().to_string_lossy()) {
+            fs::copy(f.path(), a.join(f.file_name()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Copia yt-dlp y lo que tenga al lado a la carpeta de Cliptomaniac. Los originales se quedan donde están.
+pub fn traer() -> Result<PathBuf, String> {
+    let destino = carpeta_propia().ok_or("current_exe")?;
+    if !es_propia() {
+        copiar_herramientas(&carpeta_yt(), &destino).map_err(|e| format!("{}: {e}", tr("No se pudo copiar yt-dlp", "Could not copy yt-dlp")))?;
+    }
+    Ok(destino)
+}
+
 pub fn ruta_yt() -> PathBuf {
     carpeta_yt().join("yt-dlp.exe")
 }
@@ -311,6 +352,12 @@ fn arrancar(app: &AppHandle) {
 
 fn activas(app: &AppHandle) -> bool {
     app.state::<Centro>().trabajos.lock().unwrap().iter().any(|t| t.estado.en_marcha() || t.estado == Estado::Cola)
+}
+
+/// Ni descargas pendientes de empezar ni horario: la app puede cerrarse un momento sin estropear nada.
+pub fn libre(app: &AppHandle) -> bool {
+    let p = programa(app);
+    !activas(app) && p.inicio.is_none() && !p.apagar && p.apagado.is_none()
 }
 
 pub fn simultaneas(app: &AppHandle, cuantas: usize) {
@@ -943,6 +990,22 @@ mod pruebas {
         assert!(localizar_yt(&d.join("ajuste.txt")));
         assert_eq!(ruta_yt(), d.join("yt-dlp.exe"));
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn trae_las_herramientas_y_nada_mas() {
+        let d = std::env::temp_dir().join(format!("cliptomaniac-traer-{}", std::process::id()));
+        let (de, a) = (d.join("de ñ"), d.join("a"));
+        fs::create_dir_all(&de).unwrap();
+        for n in ["yt-dlp.exe", "FFmpeg.exe", "avcodec-61.dll", "otra.dll", "yt-dlp.exe.old", "factura.pdf"] {
+            fs::write(de.join(n), n).unwrap();
+        }
+        copiar_herramientas(&de, &a).unwrap();
+        let mut hay: Vec<_> = fs::read_dir(&a).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        hay.sort();
+        assert_eq!(hay, ["FFmpeg.exe", "avcodec-61.dll", "yt-dlp.exe"]);
+        assert!(de.join("yt-dlp.exe").exists());
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

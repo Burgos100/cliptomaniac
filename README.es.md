@@ -30,11 +30,11 @@
 ## Instalar
 
 1. Descarga el instalador de la [última versión](https://github.com/Burgos100/cliptomaniac/releases/latest) y ábrelo.
-2. Si ya tienes yt-dlp, elige su carpeta. Si no, marca la casilla y el instalador descarga lo necesario de sus páginas oficiales: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) para crear MP3 y unir vídeo y audio, y [Deno](https://github.com/denoland/deno) para YouTube.
+2. Si ya tienes yt-dlp, elige su carpeta; el instalador lo copia a la de Cliptomaniac, salvo que desmarques la casilla. Si no lo tienes, marca la casilla y el instalador descarga lo necesario de sus páginas oficiales: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://github.com/yt-dlp/FFmpeg-Builds) para crear MP3 y unir vídeo y audio, y [Deno](https://github.com/denoland/deno) para YouTube.
 
-Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva de ella o de yt-dlp. Si la hay, **Actualizaciones** lo indica y la instala con un botón.
+Al abrirse y una vez al día, la app pregunta a GitHub si hay una versión nueva de ella o de yt-dlp. La app se actualiza sola al cerrar la ventana, cuando no hay descargas pendientes, y solo si la versión lleva la firma de Cliptomaniac. Se puede apagar en **Ajustes**, **Actualizaciones**. yt-dlp se actualiza con un botón en esa misma página.
 
-El instalador no está firmado, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
+El instalador no lleva un certificado de Windows, que es de pago, así que Windows puede mostrar un aviso de «editor desconocido». Cada instalador lo compila GitHub a partir de este código; puedes ver el proceso en la pestaña Actions.
 
 Requisitos: Windows 10 (1809) u 11 de 64 bits, con WebView2 (Windows 11 ya lo trae).
 

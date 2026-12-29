@@ -14,7 +14,7 @@ Ni la app Cliptomaniac ni su extensión recogen datos personales. No hay cuentas
 
 - Con **Avisar al copiar** activado, comprueba en tu PC si el texto que copias es un enlace de vídeo. No lo guarda ni lo envía. Se puede desactivar.
 - Se conecta al sitio del enlace cuando pides leerlo o descargarlo. Ese sitio recibe tu dirección IP, como al visitarlo.
-- Al abrirse y una vez al día pregunta a GitHub si hay una versión nueva de la app o de yt-dlp.
+- Al abrirse y una vez al día pregunta a GitHub si hay una versión nueva de la app o de yt-dlp. Si hay una de la app, la descarga de GitHub para instalarla; se puede apagar en Ajustes.
 - La lista de descargas y los ajustes se guardan solo en tu PC. Las contraseñas que escribas en Ajustes no se guardan.
 
 ## Contacto

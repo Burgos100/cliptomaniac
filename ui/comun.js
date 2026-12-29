@@ -1,7 +1,7 @@
 // Lo que comparten la ventana principal, la cápsula y la prueba.
 import INGLES from "./ingles.js";
 
-const INICIALES = { idioma: "", tema: "", avisar: true, simultaneas: 3, tipo: "video", altura: 1080, contenedor: "mp4", audio: "mp3", subs: false, caratula: true, patrocinios: false, carpetas: {}, elegidas: {}, perfiles: [] };
+const INICIALES = { idioma: "", tema: "", avisar: true, autoactualizar: true, simultaneas: 3, tipo: "video", altura: 1080, contenedor: "mp4", audio: "mp3", subs: false, caratula: true, patrocinios: false, carpetas: {}, elegidas: {}, perfiles: [] };
 export function leerPrefs() {
   const p = JSON.parse(localStorage.getItem("prefs") || "null");
   return { ...INICIALES, ...(p && { idioma: "es" }), ...p }; // hasta la 1.5 la app solo hablaba español: a quien ya la usaba no se le cambia

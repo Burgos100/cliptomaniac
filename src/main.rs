@@ -35,15 +35,19 @@ struct Ayuda(Mutex<Option<(SystemTime, Value)>>);
 /// Archivo con la carpeta de yt-dlp. Lo escriben el instalador y `preguntar_yt`.
 struct Ajuste(PathBuf);
 
+fn recordar_yt(ajuste: &Path, carpeta: &Path) -> Result<bool, String> {
+    ajuste.parent().map_or(Ok(()), fs::create_dir_all).and_then(|_| fs::write(ajuste, format!("\u{feff}{}", carpeta.display()))) // con marca UTF-8, para que el instalador lea bien las tildes
+        .map_err(|e| format!("{}: {e}", tr("No se pudo guardar la carpeta", "Could not save the folder")))?;
+    Ok(motor::localizar_yt(ajuste))
+}
+
 /// Pide la carpeta de yt-dlp y la recuerda. Devuelve false si se cancela.
 fn preguntar_yt(dialogo: rfd::FileDialog, ajuste: &Path) -> Result<bool, String> {
     let Some(d) = dialogo.set_title(tr("Elige la carpeta donde está yt-dlp.exe", "Choose the folder that contains yt-dlp.exe")).pick_folder() else { return Ok(false) };
     if !d.join("yt-dlp.exe").is_file() {
         return Err(format!("{}: {}", tr("yt-dlp.exe no está en esa carpeta", "yt-dlp.exe isn't in that folder"), d.display()));
     }
-    ajuste.parent().map_or(Ok(()), fs::create_dir_all).and_then(|_| fs::write(ajuste, format!("\u{feff}{}", d.display()))) // con marca UTF-8, para que el instalador lea bien las tildes
-        .map_err(|e| format!("{}: {e}", tr("No se pudo guardar la carpeta", "Could not save the folder")))?;
-    Ok(motor::localizar_yt(ajuste))
+    recordar_yt(ajuste, &d)
 }
 
 fn mostrar(app: &AppHandle) {
@@ -142,7 +146,7 @@ fn opciones(app: AppHandle, ayuda: State<Ayuda>) -> Result<Value, String> {
     let v = json!({
         "version": version.join().unwrap_or_default().trim(), "ayuda": texto,
         "video": dir(app.path().video_dir()), "audio": dir(app.path().audio_dir()),
-        "ffmpeg": motor::hay_ffmpeg(),
+        "ffmpeg": motor::hay_ffmpeg(), "carpetaYt": motor::texto_carpeta(), "propia": motor::es_propia(),
         "atajo": app.global_shortcut().is_registered(ATAJO),
     });
     *guardada = Some((fecha, v.clone()));
@@ -156,6 +160,13 @@ fn cambiar_yt(ventana: WebviewWindow, ajuste: State<Ajuste>, ayuda: State<Ayuda>
         *ayuda.0.lock().unwrap() = None;
     }
     Ok(cambiada)
+}
+
+#[tauri::command(async)]
+fn traer_yt(ajuste: State<Ajuste>, ayuda: State<Ayuda>) -> Result<(), String> {
+    recordar_yt(&ajuste.0, &motor::traer()?)?;
+    *ayuda.0.lock().unwrap() = None;
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -289,6 +300,7 @@ fn main() {
     }
     let enlace = enlaces::de_args(std::env::args());
     let con_enlace = enlace.is_some();
+    let oculta = std::env::args().any(|a| a == "--oculta"); // tras actualizarse sola, sigue junto al reloj
     let sin_abrir = AtomicBool::new(con_enlace); // al cambiar de idioma, la página se carga otra vez
     let contexto = tauri::generate_context!();
     let datos = PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(&contexto.config().identifier);
@@ -330,6 +342,7 @@ fn main() {
         .setup(|app| {
             motor::cargar(app.handle());
             motor::vigilar_reloj(app.handle().clone());
+            version::vigilar(app.handle().clone());
             enlaces::vigilar_portapapeles(app.handle().clone(), |app, e| abrir_capsula(app, Some(e)));
             // Si otro programa ya usa el atajo, la cápsula sigue disponible en el icono junto al reloj
             let _ = app.global_shortcut().register(ATAJO);
@@ -344,6 +357,7 @@ fn main() {
                     "capsula" => alternar_capsula(app),
                     _ => {
                         motor::pausar_todo(app);
+                        version::al_salir(app);
                         app.exit(0);
                     }
                 })
@@ -359,7 +373,7 @@ fn main() {
             // Se muestra ya pintada, sin destello blanco. Si la abre la extensión, basta con la cápsula
             if p.event() == PageLoadEvent::Finished {
                 match v.label() {
-                    "main" if !con_enlace => drop(v.window().show()),
+                    "main" if !con_enlace && !oculta => drop(v.window().show()),
                     "capsula" if sin_abrir.swap(false, Ordering::Relaxed) => abrir_capsula(v.app_handle(), None),
                     _ => {}
                 }
@@ -378,7 +392,7 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            idioma::poner_idioma, repetidos, abrir_archivo, simultaneas, programa, programar, version::buscar_version, version::instalar_version, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, todas, vaciar, elegir, abrir_carpeta, altura, abrir_principal
+            idioma::poner_idioma, repetidos, abrir_archivo, simultaneas, programa, programar, version::buscar_version, version::instalar_version, version::preparar_version, traer_yt, enlaces::enlace_pendiente, enlaces::vigilar, ocultar, abrir_extension, opciones, cambiar_yt, actualizar, analizar, descargar, estado, registro, accion, todas, vaciar, elegir, abrir_carpeta, altura, abrir_principal
         ])
         .build(contexto)
         .expect("no se pudo abrir la ventana")

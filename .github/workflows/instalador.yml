@@ -32,6 +32,18 @@ jobs:
           $version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "La etiqueta no coincide con la versión $version" }
           & $iscc /Qp "/DVersion=$version" "/DExe=target\release\cliptomaniac.exe" instalador.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Una versión inventada, para probar que la app se actualiza sola. No se publica
+          & $iscc /Qp /DVersion=9.9.9 "/DExe=target\release\cliptomaniac.exe" /Otarget\futura instalador.iss
+          exit $LASTEXITCODE
+      - name: Firmar los instaladores
+        env:
+          CLAVE_FIRMA: ${{ secrets.CLAVE_FIRMA }}
+        run: |
+          $version = (Get-Content tauri.conf.json -Raw | ConvertFrom-Json).version
+          node firmar.mjs $version (Get-Item target/instalador/*.exe)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node firmar.mjs 9.9.9 (Get-Item target/futura/*.exe)
           exit $LASTEXITCODE
       - name: Probar el instalador
         run: ./probar-instalador.ps1
@@ -44,11 +56,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: instalador
-          path: target/instalador/*.exe
+          path: target/instalador/*
       - name: Publicar la versión
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME (Get-Item target/instalador/*.exe) --title "Cliptomaniac $env:GITHUB_REF_NAME" --generate-notes
+          gh release create $env:GITHUB_REF_NAME (Get-Item target/instalador/*) --title "Cliptomaniac $env:GITHUB_REF_NAME" --generate-notes
           exit $LASTEXITCODE
